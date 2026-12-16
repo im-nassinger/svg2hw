@@ -1,0 +1,78 @@
+{{Infobox
+|Box title = Shapes
+|image = File:Shapes.svg
+|imagewidth = 225
+|caption = [[Level Editor|Level editor]] tool
+|Row 1 title = Object type
+|Row 1 info = Shapes
+|Row 2 title = Available in Happy Wheels since version
+|Row 2 info = 1.0|Row 3 title=Last update|Row 3 info=1.61}}
+
+'''Shapes''' are the general objects in the [[Level Editor|level editor]]. Shapes are mainly the most used part of the average Happy Wheels level. There are three kinds of shapes:
+*Circles
+*Rectangles
+*Triangles
+Their width and height can be changed as well as the coordinates. Rotation is also an option except for the circle. When rotating an object, the values go from 0 up to 180, and then, descend back down to 0 as a negative number. In the [[Happy Wheels Mobile|mobile version]], the rotation is referred to as the angle and the values of the angle go from 0 all the way up to 359, before returning back to 0. If someone tries to make the value negative, it immediately turns into the respective positive angle.
+
+The shape's color can be adjusted by using the color selector (a color palette), or pasting color hex codes. There is no color palette in the mobile version. Instead the user is provided with three different sliders, each of which affects the level, strength and brightness of a color. The first slider is responsible for the level of red emitted from the shape, the second one for green and the third for blue. The default color for a shape in the mobile version is as follows: R: 61, G: 136, B: 199.
+
+Shapes can be set to become interactive, fixed and sleeping. Making shapes interactive makes them touchable and able to be collided with other things. Unchecking the interactive box will make the shape untouchable and used as art. For the fixed and sleeping options, the shape must be toggled interactive before toggling. With the fixed option untoggled, the shape will have enabled physics and mobility. Checking the fixed option will make the shape stuck at the same place all the time, making it motionless. For the sleeping toggle to function, the fixed toggle must be unchecked for the shape to be affected. A sleeping shape has no physics applied until something collides with it. For a sleeping shape to be awakened, something non-fixed and non-sleeping must touch it. It can also be be awakened from its sleep by a [[Trigger Tool|trigger]].
+
+You can change the opacity, in which 0 is completely invisible no matter what the color, 50 is a light version of the color and 100 is bold. 100 and 0 work the best.
+
+Shapes can have different collision settings. The first collision will make the shape collide with everything that has physics on. The second collision will have the shape collide with everything except for characters, [[Non-Player Characters|non-player characters]] and character vehicles. The third collision will not make the shape collide with anything. It works like an un-interactive shape, but they can be attached to pin joints. It is often used for creating simple animations that don't collide with anything. The 4th collision collides with everything except for other collision 4 shapes. The 5th collision value only collides with fixed shapes, while the 6th collision collides only with fixed shapes and other collision 6 shapes. The 7th collision makes the shape only collide with characters, non-player characters and character vehicles.
+
+The shape [[Density|density]] can also be changed. Density works like weight, the higher it is, the heavier the shape is. The maximum density is 100 and the minimum density is 0.1. A shape density of 0.0. (or simply just a ".") will result in the [[Popular Glitches|Black Hole Glitch]]. The same density range applies for the mobile version, but you cannot have densities with decimals in them. However, it is possible for a shape in the app to have a density of 0 by just typing in "0" (a shape with this density weighs less than a shape with a density of 1).
+
+Shapes can be grouped with other shapes, so if a shape is in a group, the group will be a singular object. For example you can group a shape with four other shapes and they will all work as a single object and will all fall down, rotate, and move at the same time. Fixed shapes can't be grouped. You currently cannot group shapes in the mobile version.
+
+Shapes can be jointed with the [[Pin Joint|pin joint tool]] (as long as the shape isn't fixed). Connecting 2 shapes together or 1 shape and an object with a pin joint will connect them together. Connecting a single shape without another shape or object being connected will joint the shape to the background.
+
+==Rectangles==
+
+Rectangles are box-like kinds of shapes. They have four sides and four right angled corners. You can edit the width and height of them, maximum of both is 5000 and minimum is 5. The default width is 300, while the default height is 100. Rotating them is also an option. This is also the most commonly used shape. 
+
+In the mobile version, the minimum and maximum sizes (i.e. width and height) of a rectangle are different; the smallest possible size is 3.20, while the largest possible size is 3200. The default values for the width and height are both different as well. In the mobile version, the default width is 192, while the default height is 64. However, prior to the [[Release Log (App)|v.1.0.8]] update, the default values for the width and height were 345.60 and 115.20, while the minimum and maximum values for both parameters were 5.76 and 5760 respectively.
+
+==Circles==
+
+Circles are circular shapes. Their width and height are locked together so they will change at the same time when either one is changed. Like the triangle and rectangle, highest value of width/height is 5000. The default width/height is 200. Rotating a circle will not affect anything. In the v1.61 update, the new inner cutout option is supposed to be used for wheels. The inner cutout, however, is only a visual change. This is a requirement of Box2D - the game's physics engine, as stated by [[Jim Bonacci|Jim]] in a news post. 
+
+In the mobile version, the minimum and maximum values for the size of a circle are the same as the ones for a rectangle (i.e. 3.20 and 3200 respectively). The default width/height (which is simply referred to as the "diameter" in the app) is a different value, which is 128. However, before the v.1.0.8 update, the maximum and minimum values for the diameter used to be 5.76 and 5760, while the default value for the diameter used to be 230.40.
+
+==Triangles==
+
+A triangle has three sides and three corners, hence the prefix 'tri-', which means three. They can be adjusted with their width and height. The maximum width and height value is 5000, but the minimum height value is 15, with the minimum width value being 5. The default value, meanwhile, is 200. These triangles are always isosceles (at least two sides are the same length). 
+
+In the mobile version, the minimum and maximum sizes are different, as with the other two types of shapes. The minimum width is 3.20 and the minimum height is 9.60, while the maximum width is 960 and the maximum height is 2880. The default width and height of the triangle in the mobile version are the same as the default values for a circle, which is 128. However, before the v.1.0.8 update, the default width and height of a triangle used to be 230.40. The smallest possible width used to be 5.76, while the largest possible width used to be 1728. In addition, the smallest possible height used to be 17.28, while the largest possible height used to be 5184.
+
+==Trivia==
+
+*Having a shape with the color on the outline but no color on the inside will result in being unable to use the joint inside the open area.
+*The rectangle can make squares, just have the width and height equal.
+*It is impossible to make a scalene triangle (a triangle in which all three sides are different lengths) with the triangle shape, although you can do this with the [[Polygons|polygon tool]]. You can only make isosceles triangles.
+*It is also impossible to make ovals via shapes, although you can create shapes with many vertices that resemble ovals with the polygon tool, or by use of the [[Art Tool|art tool]].
+*Triangles with an equal width and height are not actually equilateral triangles.
+*When a fixed shape has been set to non fixed by a [[Trigger Tool|trigger]], the density will always be 1. Shapes that were previously unfixed that have been set as fixed by a trigger, if they have been unfixed again, their density will still be the amount they had originally.
+*Shapes did not initially have the aspect to be set as non-interactive.
+*The shapes' original default color was a lighter blue (color HEX: 3399FF). This was changed to a slightly darker blue (color HEX: 3D88C7) for unknown reasons.
+*In the level editor, a polygon can overlap the circle. But when testing, the circle overlaps the polygon. This is likely a glitch.
+*In the mobile version, you can change the density of a shape even if the shape is set to fixed, but not when the shape is non-interactive.
+*In the mobile version, despite being able to change a shape's collision setting to up to 6 settings, only the first four work properly.
+*Back in 2011, when you placed an unfixed triangle down in the level editor and tested the level, the game would crash. This was fixed.
+*In the mobile version, there aren't two sliders for the width and height of a circle. Instead, there is only one slider, which shows the diameter of the circle.
+*Strangely, in the mobile version, you can have a shape with a density of 0. This creates the shape that is much lighter than a density 1 shape (perhaps it is the equivalent of a density 0.1 shape in the browser version). 
+
+==Gallery==
+<gallery widths="191">
+Old color selector.png|Old color selector
+new color selector.png|New color selector
+this is a visual effect.png|The inner cutout on the circle. Notice how this is a visual effect and Wheelchair Guy gets crushed inside the circles with an inner cutout.
+</gallery>
+[[Category:Level Editor]]
+[[Category:Non-Breakable Items]]
+[[Category:Non-Interactive Items]]
+[[Category:Items Added In the Original Release]]
+[[Category:Shapes]]
+[[Category:Tools]]
+[[Category:Demo Version]]

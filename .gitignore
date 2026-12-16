@@ -1,0 +1,9 @@
+# Third-party pack (not ours to redistribute) and one-off local helpers
+original/
+scripts/
+
+node_modules/
+dist/
+.netlify/
+*.log
+.DS_Store
