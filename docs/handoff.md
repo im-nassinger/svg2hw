@@ -31,7 +31,8 @@
 - Mockup lesson: show only the part being decided, at real size, a "Now" card first, and options
   that differ clearly (32 vs 44 px looked "the same"; full-page screenshots were "convoluted").
 - The first screen is done (`a810239`): before a file is loaded the normal layout shows, with
-  "Drop an SVG here", "No file yet", faint `inert` settings, and `FileActions` (Choose a file, Try
+  "Drop an SVG here" (the whole empty area is a button that opens the file picker), "No file yet",
+  faint `inert` settings, and `FileActions` (Choose a file, Try
   an example). `FirstScreen` is gone.
 - The user still hasn't tried the loaded-file screen in a real browser: ask them to load
   `design/mockups/woman.svg`, `test-svgs/city.svg` and `design/mockups/vase.svg`.
