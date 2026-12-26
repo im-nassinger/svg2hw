@@ -4,11 +4,11 @@ Round 22 feedback: the (condensed, edge-to-edge) fonts look strange, and letters
 don't line up horizontally. Round 22 spaced letters edge to edge and scaled each line, which broke
 the columns. The stacked capitals liked in rounds 15 to 17 were monospaced, where columns line up.
 This round: monospaced fonts only, each letter centered in its column so S V G sit over 2 H W.
-Rules: one font; block square; the gap between letters (column gap, measured from the H's width)
-equals the gap between the lines; solid and bold; lime 2.
+Rules: one font; block square; the gap between columns (each as wide as the widest letter, so
+nothing overflows) equals the gap between the lines; solid and bold; lime 2.
 Square with equal gaps: 3w + 2g = 2h + g, so g = 2h - 3w. Fonts narrow enough get that gap and no
 scaling. Wider ones get a gap of 0.12 h and the smallest even horizontal squeeze that makes the
-square (noted on the card); more than 15% squeeze is left out.
+square (noted on the card); more than 18% squeeze is left out.
 fonts.json: outlines from a fontTools script (session scratchpad, not in the repo).
 """
 import json, math, pathlib, os
@@ -150,7 +150,7 @@ def font_block(font, color=lime2):
     """The six letters in a 3 by 2 grid of columns; returns body, view and the horizontal scale."""
     gl = font['glyphs']
     h = font['cap']
-    w = gl['H']['w']
+    w = max(gl[c]['w'] for c in 'SVG2HW')  # the widest letter sets the column, so nothing spills out
     g = 2 * h - 3 * w
     sx = 1
     if g < GAP_MIN * h:
@@ -170,7 +170,7 @@ def font_block(font, color=lime2):
 GR = 'Monospaced, in columns'
 for font in FONT_DATA:
     body, view, sx = font_block(font)
-    if sx < .85:
+    if sx < .82:
         continue
     note = font['note'] + (f' Squeezed to {sx * 100:.0f}% width.' if sx < .995 else ' Exact square, no squeeze.')
     add(GR, font['family'], body, view, note, view[2] * .07)
