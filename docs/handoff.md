@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next session: the redesign mockups** ("The redesign mockup" below). Round 6 (4 concepts) is
+- **Next session: the redesign mockups** ("The redesign mockup" below). Round 7 (first screen + 4 concepts) is
   waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
@@ -143,7 +143,7 @@ color-to-transparent fade).
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
 ## The redesign mockup (next)
-- Status: round 6 built, the user hasn't picked yet. `design/mockups/build.py` writes
+- Status: round 7 built, the user hasn't picked yet. `design/mockups/build.py` writes
   `out/index.html` (copies `woman.svg`, gitignored third-party art, as the drawing). Mockups only,
   nothing in `app/` changed yet.
 - What the user rejected, and why (keep it in mind):
@@ -170,6 +170,12 @@ color-to-transparent fade).
   thumbnails, settings, result and Copy); 2 Mirror (left of the line: your SVG and files; right: in
   game, settings, Copy); 3 Result first (big 0.4%, files as a strip floating on the drawing);
   4 Show, don't name (settings as small pictures of each choice).
+- Round 6 feedback: **never show a list of files.** Most people upload one SVG, copy and close the
+  page. So the redesign handles one file: its name, "Open another SVG", drop anywhere to replace.
+  (The current app's file list with per-file diff and `[` `]` goes away in the redesign.)
+- Round 7: 0 First screen (big "Drop an SVG anywhere", Choose a file); 1 Buy box (column is one
+  centered block ending in Copy); 2 Mirror (input left of the line, output right); 3 Result first;
+  4 Show, don't name. Every column is one centered block, no gaps.
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
@@ -184,8 +190,7 @@ color-to-transparent fade).
 - How the user picks: about 5 clearly different options, they pick one, ask for variations, then mix
   ("2 but with the shape of 3"). Label every option with its number.
 - Then build it into `app/` (React, one component per folder, CSS scoped under the root class; see
-  the react-component-structure skill). What the UI must keep: file list with per-file diff and
-  `[` `]`; Placement; Strokes and Stroke precision; **Gradients and Color step**; Scale, X, Y, ID
+  the react-component-structure skill). What the UI must keep (the file list is dropped, see round 6 feedback): Placement; Strokes and Stroke precision; **Gradients and Color step**; Scale, X, Y, ID
   offset, group, detect-from-level; **Merge same-color shapes** (new, Output); Game / Source / Diff
   with legend, Handles, zoom, Fit, keys G S D H F; stats; warnings; LevelXML with Copy and Download.
 - New since the mockups were drawn, so the chosen layout needs places for them: the **Merge
