@@ -16,8 +16,8 @@ import { effectiveStrokeWidth, outlineStroke } from './strokeOutline'
 import type { ArtSource } from './svgExtract'
 
 export type Placement = 'centered' | 'shared'
-/** A stroke outline is never off by more than this fraction of the stroke's width. */
-const STROKE_WIDTH_TOLERANCE = 0.02
+/** A stroke outline is never off by more than this fraction of the stroke's width (a round cap then gets two curves, since one curve is always about 1.8% of the radius off). */
+const STROKE_WIDTH_TOLERANCE = 0.005
 /**
  * ignore: drop strokes.
  * thin: the game's own 1px outline (p9); stroke-only paths become open lines (f="f").

@@ -17,6 +17,11 @@ import { add, scale, sub, type Pt, type Seg } from './geom'
 /** A turn sharper than this between two polygon edges is kept as a corner. */
 const CORNER_ANGLE = (35 * Math.PI) / 180
 const MAX_REPARAMETERIZE = 6
+const PIECE_REPARAMETERIZE = 4
+const BALANCE_ITERATIONS = 40
+const MIN_PIECE_POINTS = 3
+/** Runs longer than this keep the plain greedy fit, to stay fast on huge outlines. */
+const MAX_BALANCED_POINTS = 20000
 /** An edge this many times longer than both neighbours, and not tiny, is a straight line of the outline. */
 const LONG_EDGE_RATIO = 3
 const LONG_EDGE_TOLERANCES = 8
@@ -163,6 +168,180 @@ function fitRun(points: Pt[], startTangent: Pt, endTangent: Pt, tolerance: numbe
   fitRun(points.slice(split), scale(centerTangent, -1), endTangent, tolerance, out)
 }
 
+type Piece = { cubic: Cubic; error: number }
+
+/** Largest distance from the points to the curve, each to its nearest curve point (Newton refined). */
+function trueError(points: Pt[], cubic: Cubic, parameters: number[]) {
+  let refined = reparameterize(points, cubic, parameters)
+  refined = reparameterize(points, cubic, refined)
+  return maxError(points, cubic, refined).worst
+}
+
+function handlesAt(cubic: Cubic, startTangent: Pt, endTangent: Pt, startLength: number, endLength: number): Cubic {
+  return [cubic[0], add(cubic[0], scale(startTangent, startLength)), add(cubic[3], scale(endTangent, endLength)), cubic[3]]
+}
+
+/** Least-squares fit of one piece with fixed end tangents, parameters refined a few times. */
+function fitPiece(points: Pt[], startTangent: Pt, endTangent: Pt): Piece & { parameters: number[] } {
+  let parameters = chordParameters(points)
+  if (points.length === 2) {
+    const third = length(sub(points[1], points[0])) / 3
+    const cubic = handlesAt([points[0], points[0], points[1], points[1]], startTangent, endTangent, third, third)
+    return { cubic, error: 0, parameters }
+  }
+  let cubic = generateBezier(points, parameters, startTangent, endTangent)
+  for (let attempt = 0; attempt < PIECE_REPARAMETERIZE; attempt++) {
+    parameters = reparameterize(points, cubic, parameters)
+    cubic = generateBezier(points, parameters, startTangent, endTangent)
+  }
+  return { cubic, error: trueError(points, cubic, parameters), parameters }
+}
+
+/**
+ * Least squares spreads the error evenly over all points; the worst point
+ * decides what is visible. Adjust both handle lengths to lower the worst
+ * distance instead.
+ */
+function minimaxHandles(points: Pt[], startTangent: Pt, endTangent: Pt, piece: Piece & { parameters: number[] }): Piece {
+  if (points.length <= 2) return piece
+  let startLength = length(sub(piece.cubic[1], piece.cubic[0]))
+  let endLength = length(sub(piece.cubic[2], piece.cubic[3]))
+  let best = piece.error
+  let step = Math.max(startLength, endLength, 1e-9) * 0.1
+  const minimumStep = step * 1e-3
+  while (step > minimumStep) {
+    let improved = false
+    const candidates = [
+      [startLength + step, endLength], [startLength - step, endLength],
+      [startLength, endLength + step], [startLength, endLength - step],
+    ]
+    for (const [candidateStart, candidateEnd] of candidates) {
+      if (candidateStart < 0 || candidateEnd < 0) continue
+      const cubic = handlesAt(piece.cubic, startTangent, endTangent, candidateStart, candidateEnd)
+      const error = trueError(points, cubic, piece.parameters)
+      if (error < best) {
+        best = error
+        startLength = candidateStart
+        endLength = candidateEnd
+        improved = true
+      }
+    }
+    if (!improved) step /= 2
+  }
+  return { cubic: handlesAt(piece.cubic, startTangent, endTangent, startLength, endLength), error: best }
+}
+
+function tangentThrough(points: Pt[], index: number) {
+  return normalize(sub(points[index + 1], points[index - 1]))
+}
+
+/** Split indices for k pieces, spread by turning and by length so curvy parts get more. */
+function initialSplits(points: Pt[], pieces: number) {
+  const turning = [0]
+  const along = [0]
+  for (let i = 1; i < points.length; i++) {
+    along.push(along[i - 1] + length(sub(points[i], points[i - 1])))
+    const turn = i < points.length - 1 ? turnAngle(points[i - 1], points[i], points[i + 1]) : 0
+    turning.push(turning[i - 1] + turn)
+  }
+  const totalTurning = turning[turning.length - 1]
+  const totalLength = along[along.length - 1]
+  const measure = points.map((_, i) => {
+    const byTurning = totalTurning > 0 ? turning[i] / totalTurning : 0
+    const byLength = totalLength > 0 ? along[i] / totalLength : 0
+    return totalTurning > 0 ? 0.5 * byTurning + 0.5 * byLength : byLength
+  })
+  const splits = [0]
+  let index = 0
+  for (let piece = 1; piece < pieces; piece++) {
+    while (index < points.length - 1 && measure[index] < piece / pieces) index++
+    splits.push(Math.min(Math.max(index, splits[piece - 1] + MIN_PIECE_POINTS - 1), points.length - 1 - (pieces - piece) * (MIN_PIECE_POINTS - 1)))
+  }
+  splits.push(points.length - 1)
+  return splits
+}
+
+function fitSplits(points: Pt[], splits: number[], startTangent: Pt, endTangent: Pt) {
+  const pieces: (Piece & { parameters: number[] })[] = []
+  const tangents: [Pt, Pt][] = []
+  for (let j = 0; j + 1 < splits.length; j++) {
+    const from = splits[j]
+    const to = splits[j + 1]
+    const pieceStart = j === 0 ? startTangent : tangentThrough(points, from)
+    const pieceEnd = j + 2 === splits.length ? endTangent : scale(tangentThrough(points, to), -1)
+    tangents.push([pieceStart, pieceEnd])
+    pieces.push(fitPiece(points.slice(from, to + 1), pieceStart, pieceEnd))
+  }
+  return { pieces, tangents }
+}
+
+/**
+ * Fits `count` pieces, moving each split towards the neighbour with the larger
+ * error until the errors balance, so no vertex sits where it makes one curve
+ * much worse than the next. Then tunes the handles for the smallest worst error.
+ */
+function balancedFit(points: Pt[], count: number, startTangent: Pt, endTangent: Pt) {
+  if (points.length < count * (MIN_PIECE_POINTS - 1) + 1) return null
+  const splits = initialSplits(points, count)
+  const steps = splits.map(() => Math.max(1, Math.floor(points.length / (count * 4))))
+  const directions = splits.map(() => 0)
+  let best: { splits: number[]; error: number } | null = null
+
+  for (let iteration = 0; iteration < BALANCE_ITERATIONS; iteration++) {
+    const { pieces } = fitSplits(points, splits, startTangent, endTangent)
+    const error = Math.max(...pieces.map((piece) => piece.error))
+    if (!best || error < best.error) best = { splits: [...splits], error }
+    if (count === 1) break
+
+    let moved = false
+    for (let j = 1; j < splits.length - 1; j++) {
+      const direction = pieces[j - 1].error > pieces[j].error ? -1 : 1
+      if (directions[j] !== 0 && direction !== directions[j]) steps[j] = Math.max(1, Math.floor(steps[j] / 2))
+      directions[j] = direction
+      const lowest = splits[j - 1] + MIN_PIECE_POINTS - 1
+      const highest = splits[j + 1] - (MIN_PIECE_POINTS - 1)
+      const next = Math.min(highest, Math.max(lowest, splits[j] + direction * steps[j]))
+      if (next !== splits[j]) moved = true
+      splits[j] = next
+    }
+    if (!moved) break
+  }
+
+  if (!best) return null
+  const { pieces, tangents } = fitSplits(points, best.splits, startTangent, endTangent)
+  const tuned = pieces.map((piece, j) => {
+    const from = best.splits[j]
+    const to = best.splits[j + 1]
+    return minimaxHandles(points.slice(from, to + 1), tangents[j][0], tangents[j][1], piece)
+  })
+  return { cubics: tuned.map((piece) => piece.cubic), error: Math.max(...tuned.map((piece) => piece.error)) }
+}
+
+/**
+ * Schneider's split-at-the-worst-point gives a first count of curves; then
+ * counts from half of it up are fitted again with balanced splits and tuned
+ * handles, and the first within the tolerance is kept.
+ */
+function fitRunBalanced(points: Pt[], startTangent: Pt, endTangent: Pt, tolerance: number, out: Cubic[]) {
+  const greedy: Cubic[] = []
+  fitRun(points, startTangent, endTangent, tolerance, greedy)
+  if (points.length > MAX_BALANCED_POINTS || points.length <= 2) {
+    out.push(...greedy)
+    return
+  }
+
+  let chosen: Cubic[] | null = null
+  // The greedy fit can use up to about twice the curves needed; search down to half.
+  for (let count = Math.max(1, Math.ceil(greedy.length / 2)); count <= greedy.length + 1; count++) {
+    const fit = balancedFit(points, count, startTangent, endTangent)
+    if (fit && fit.error <= tolerance) {
+      chosen = fit.cubics
+      break
+    }
+  }
+  out.push(...(chosen ?? greedy))
+}
+
 /**
  * The fit is only checked at the points, so a long edge with no points along
  * it lets the curve bow out unseen. Adding points every few tolerances along
@@ -263,7 +442,7 @@ export function fitClosedRing(polygon: Pt[], tolerance: number): Seg[] {
     // A smooth loop: start anywhere, with the tangent through the neighbours.
     const loop = [...points, points[0]]
     const tangent = normalize(sub(points[1], points[count - 1]))
-    fitRun(densify(loop, tolerance), tangent, scale(tangent, -1), tolerance, cubics)
+    fitRunBalanced(densify(loop, tolerance), tangent, scale(tangent, -1), tolerance, cubics)
   } else {
     for (let b = 0; b < breaks.length; b++) {
       const from = breaks[b]
@@ -285,7 +464,7 @@ export function fitClosedRing(polygon: Pt[], tolerance: number): Seg[] {
       const smoothEnd = tangentAt.get(to)
       const startTangent = smoothStart ?? normalize(sub(run[1], run[0]))
       const endTangent = smoothEnd ? scale(smoothEnd, -1) : normalize(sub(run[run.length - 2], run[run.length - 1]))
-      fitRun(densify(run, tolerance), startTangent, endTangent, tolerance, cubics)
+      fitRunBalanced(densify(run, tolerance), startTangent, endTangent, tolerance, cubics)
     }
   }
   return cubics.map((cubic) => asSegment(cubic, tolerance))

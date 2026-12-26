@@ -60,8 +60,12 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
 - Clipper output (stroke outlines, that fallback) is a polygon. It is computed 8 times finer than the
   stroke precision, then `fitCurves.ts` fits Bezier curves back onto it within the precision, keeping
   corners sharp and straight sides as lines. So curves stay curves: a stroked circle is two rings of
-  about 4 curves, not hundreds of points. For strokes the tolerance is also capped at 2% of the
-  stroke's width, so thin strokes (a 24px icon's 2px lines) keep their caps and joins exact. The fit
+  about 4 curves, not hundreds of points. For strokes the tolerance is also capped at 0.5% of the
+  stroke's width, so thin strokes (a 24px icon's 2px lines) keep their caps and joins exact; a round
+  cap then gets two curves (one curve is always about 1.8% of the radius off a half circle).
+  Schneider's greedy split gives a first curve count; counts from half of it up are refitted with
+  the split vertices moved until neighbouring curves have equal error, and handle lengths tuned for
+  the smallest worst error (not least squares). The 2px lucide checkmark: worst error 0.037 → 0.008px. The fit
   is checked at points every 2 tolerances along every edge, so a curve can't bow out between them.
 - Tests: `gameFill.test.ts` checks fills with Pixi's flattening and the same libtess build, no GPU.
 
