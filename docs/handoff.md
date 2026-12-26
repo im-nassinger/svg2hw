@@ -4,21 +4,20 @@
 - **The logo is chosen**: round 25, #15, Recursive (casual, monospaced, black weight). Saved as
   `design/logo/svg2hw-logo.svg`: "SVG" over "2HW" as a square, lime `#c8ff4d` 2, the rest ink
   `#f1ecf6`, outlines (no font needed), viewBox 0 0 1493 1493, no padding.
-- **Next: put it in the app.**
-  1. Favicon: replace `app/public/favicon.svg` (linked from `app/index.html`). Add a small margin
-     and probably the page background `#0c0a0f` as a rounded square behind it, since ink letters
-     vanish on light browser tabs. Check it at 16 and 32 px.
-  2. Corner: replace `<span className="wordmark">svg2hw</span>` in
-     `app/src/components/SettingsPanel/SettingsPanel.tsx` (two places, lines about 26 and 40) and
-     its `.wordmark` CSS. Size, and whether "svg2hw" text sits next to it, are open: show the user
-     a few options on a local page first.
-  3. Maybe `app/public/og.png` (social preview) with the logo; ask.
+- **The logo is in the app**: favicon (`061db6d`, `app/public/favicon.svg`: the logo on a `#0c0a0f`
+  rounded tile, 120 units margin; sharp at 32 px, mushy but recognisable at 16) and the settings
+  column's corner (`73f6364`: `<img className="logo">`, 36 px, top 36 left 56, file
+  `app/src/components/SettingsPanel/svg2hw-logo.svg`). The user picked "logo alone, about the text's
+  height" from `scripts/headless/corner.ts` (real-app screenshots, cropped to the column top).
+- **Next**: ask whether to make `app/public/og.png` (social preview, 1200 by 630) with the logo; then
+  smoother blending between gradient bands (section below).
+- Mockup lesson: show only the part being decided, at real size, a "Now" card first, and options
+  that differ clearly (32 vs 44 px looked "the same"; full-page screenshots were "convoluted").
 - The first screen is done (`a810239`): before a file is loaded the normal layout shows, with
   "Drop an SVG here", "No file yet", faint `inert` settings, and `FileActions` (Choose a file, Try
   an example). `FirstScreen` is gone.
 - The user still hasn't tried the loaded-file screen in a real browser: ask them to load
   `design/mockups/woman.svg`, `test-svgs/city.svg` and `design/mockups/vase.svg`.
-- After the logo: smoother blending between gradient bands (section below).
 - Check: `cd app && npm test && npx tsc -b && npx oxlint src` (113 tests pass), plus `npm run build`.
 - Keep committing each finished change right away, without asking. Push only when asked.
 - **Never use Claude artifacts** for previews or mockups: serve a local page and open the localhost
