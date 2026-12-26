@@ -1,55 +1,52 @@
 # Handoff
 
 ## TL;DR
-- **Next: the logo.** Mockup round 25 (square grids, equal-width letters, near-monospaced fonts) is
-  waiting for the user's verdict. See "The logo so far" below for every rule and rejection.
-- The first screen is done (`a810239`): round 12 option 1, "Same layout, waiting". Before a file
-  is loaded the normal layout shows: `ViewerArea` with `file === null` says "Drop an SVG here",
-  `SettingsPanel` with `fileName === null` shows "No file yet", the settings faint and `inert`,
-  and `FileActions` (Choose a file, Try an example) in Copy's place. `FirstScreen` is gone.
+- **The logo is chosen**: round 25, #15, Recursive (casual, monospaced, black weight). Saved as
+  `design/logo/svg2hw-logo.svg`: "SVG" over "2HW" as a square, lime `#c8ff4d` 2, the rest ink
+  `#f1ecf6`, outlines (no font needed), viewBox 0 0 1493 1493, no padding.
+- **Next: put it in the app.**
+  1. Favicon: replace `app/public/favicon.svg` (linked from `app/index.html`). Add a small margin
+     and probably the page background `#0c0a0f` as a rounded square behind it, since ink letters
+     vanish on light browser tabs. Check it at 16 and 32 px.
+  2. Corner: replace `<span className="wordmark">svg2hw</span>` in
+     `app/src/components/SettingsPanel/SettingsPanel.tsx` (two places, lines about 26 and 40) and
+     its `.wordmark` CSS. Size, and whether "svg2hw" text sits next to it, are open: show the user
+     a few options on a local page first.
+  3. Maybe `app/public/og.png` (social preview) with the logo; ask.
+- The first screen is done (`a810239`): before a file is loaded the normal layout shows, with
+  "Drop an SVG here", "No file yet", faint `inert` settings, and `FileActions` (Choose a file, Try
+  an example). `FirstScreen` is gone.
 - The user still hasn't tried the loaded-file screen in a real browser: ask them to load
   `design/mockups/woman.svg`, `test-svgs/city.svg` and `design/mockups/vase.svg`.
+- After the logo: smoother blending between gradient bands (section below).
 - Check: `cd app && npm test && npx tsc -b && npx oxlint src` (113 tests pass), plus `npm run build`.
 - Keep committing each finished change right away, without asking. Push only when asked.
 - **Never use Claude artifacts** for previews or mockups: serve a local page and open the localhost
   URL in the default browser (`Start-Process "http://localhost:<port>/"`).
 - Repo is public: `woman.svg` and `vase.svg` are third-party art, gitignored, never commit them.
-- Mockups: `python design/mockups/build.py` writes `out/index.html`; each round rewrites the
-  script (older rounds are in git history).
+- Mockups: `python design/mockups/build.py` writes `out/index.html` (serve `out/` with
+  `python -m http.server 5180`); each round rewrites the script (older rounds are in git history).
 
-## The logo so far (rounds 13 to 23)
-- Settled: the words "SVG" over "2HW", capitals, one real typeface, lime 2 (rest ink), solid
-  fills, no small details, readable at 16 px. The whole block is a square, the letters line up in
-  columns (V over H), and every gap (between letters and between the lines) is the same.
-- Rejected, don't repeat: abstract marks (half-smooth disc, wheels, curves), shape sets, outlines
-  or unfilled letters, anchor points, cars and wheels, dot grids, editor selection boxes, bands,
-  self-drawn letters (grid cells or a monoline typeface: "strange, like nothing I've seen"),
-  condensed fonts set edge to edge (columns broke, looked strange).
-- Liked along the way: Martian Mono expanded (round 17, #14) was the favorite font; stacked
-  monospaced capitals (rounds 15 to 17) were "promising".
-- Round 23 now: monospaced fonts, each letter scaled horizontally to one column width so all gaps
-  are exact; m = (2h - g) / 3 with g = 0.14 h. Only five fonts stay within 80 to 115% per letter:
-  Martian Mono (wdth 75), Inconsolata (wdth 80 and 85), Ubuntu Mono, Kode Mono. Earlier versions of
-  round 23 clipped W (columns sized by H) and then had uneven gaps (letters narrower than columns).
-- The tension: an exact square with equal gaps needs letters about 0.6 of their height wide, and
-  equal gaps with aligned columns need equal letter widths. Most fonts can't do both unchanged.
-  Offer relaxing the square (slightly wider) if the user wants fonts untouched.
-- Tools: `fonts.json` (outlines of the fonts, from `fonts.py` in the session scratchpad, a
-  fontTools script that downloads Google Fonts TTFs with an old user agent; not in the repo) and
-  `glyphs.json` (Martian Mono outlines, round 18 and 19). Screenshots need puppeteer with
-  `waitUntil: networkidle0` and `document.fonts.ready`; a plain headless screenshot runs before
-  web fonts load. Save each screenshot under a new file name: re-reading a file name can show an
-  old copy.
-- Round 23 was rejected (all those fonts ugly, slight clipping of round tops). Agreed then to drop
-  the exact square, aligned columns and equal gaps: they force distorted letters. Round 24 uses
-  each font exactly as designed (own widths and spacing), lines centered, the line gap equal to
-  the average letter gap, 49 fonts in 7 vibe groups. The user wants many varied fonts.
-- Round 24 rejected: letters must all be the same width, and blocks must be squares (2HW was
-  wider than SVG). So the strict rules are back for good. Round 25: only fonts whose letters are
-  near-equal (monospaced, casual mono, pixel); each letter set to the column width; left out if
-  a letter drops under 70% or letters differ by over 20%. Narrow width-axis cuts (Martian 75,
-  Inconsolata, Noto Sans Mono 62.5 and 75) need the least change. 19 logos pass.
-- After the pick: put the logo in the app (the corner wordmark and the favicon).
+## How the logo was made (rounds 13 to 25)
+- Rules the user set: "SVG" over "2HW", capitals, one real typeface, lime 2, solid fills, no small
+  details, readable at 16 px. The block is an exact square; letters line up in columns (V over
+  H); every letter is the same width; every gap (between letters and between the lines) is equal.
+- Rejected, don't repeat: abstract marks, wheels and cars, outlines or unfilled letters, anchor
+  points, dot grids, selection boxes, bands, self-drawn letters ("strange"), condensed fonts set
+  edge to edge, fonts used unchanged with their own spacing (round 24: letters of unequal width,
+  2HW wider than SVG), squeezed coder fonts (round 23: "ugly").
+- Geometry (`font_block` in `design/mockups/build.py`): cap height h, average letter width m0;
+  gap g = 2h - 3 m0 kept between 0.08 h and 0.3 h; column width m = (2h - g) / 3; each letter
+  scaled horizontally to m. For the chosen font, g = 0.08 h and letters are at 82 to 88% width.
+- Font: Recursive, Google Fonts axes `CASL 1, MONO 1, wght 900` (SIL Open Font License, so using
+  its outlines in a logo is fine). Outlines are in `design/mockups/fonts.json`, written by a
+  fontTools script in the session scratchpad (not in the repo): it downloads the TTF from the
+  Google Fonts css2 API with User-Agent "Mozilla/4.0" (which returns TTF links) and saves each
+  glyph's path, box, left side bearing and advance. To regenerate the SVG, run `build.py`'s code
+  up to `ORDER = [` and call `font_block` on that font (how `svg2hw-logo.svg` was written).
+- Screenshots of pages with web fonts need puppeteer with `waitUntil: networkidle0` and
+  `document.fonts.ready`. Save each screenshot under a new file name: re-reading a name can show
+  an old copy.
 
 ## Design rules the user set (keep them)
 - Portfolio look (nassinger.com, source `~/projects/portfolio`, tokens in
@@ -68,7 +65,7 @@
 
 ## What the redesign built (done, `3fa98bb`)
 - `App.tsx` (named export): one `file` state, options state, `useSvgDrop`, `useConversion`.
-  No file: `FirstScreen`. Else a grid: `ViewerArea` (sticky, full height) and `SettingsPanel`
+  Always a grid: `ViewerArea` (sticky, full height) and `SettingsPanel`
   (480 px). Under 900 px wide they stack.
 - `files/svgFiles.ts`: `LoadedFile`, `pickSvgFile`, `useSvgDrop` (window drag with a depth counter).
 - `ViewerArea`: an error, a "Converting" placeholder on first load, or `LevelViewer`.
