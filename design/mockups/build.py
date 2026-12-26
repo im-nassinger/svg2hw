@@ -1,5 +1,7 @@
-"""Writes out/index.html: round 8 of the svg2hw redesign, the round 7 concepts with a
-square, a wide and a tall drawing.
+"""Writes out/index.html: round 9 of the svg2hw redesign, the round 8 concepts with far less
+text, each with a square, a wide and a tall drawing, and More open.
+
+Round 8 feedback: all good, Show, don't name best, but too much unnecessary text.
 
 Round 7 feedback: they look good only because the example is square; check other shapes.
 
@@ -82,43 +84,64 @@ ARTS = {
 }
 
 
-def viewer(vw, vh, art, tags=True):
-    """The drawing fitted into a vw by vh area, with the compare line and everything that sits on it.
+ICON_OPEN = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 13V3.5M6 7l4-4 4 4M4 12.5V16h12v-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+ICON_DOWN = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M10 3.5V13M6 9l4 4 4-4M4 12.5V16h12v-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
-    Tags and the view switch are pinned to the drawing's own edges, not the area's, so they
-    always sit on the picture whatever its shape.
+
+def viewer(vw, vh, art):
+    """The drawing fitted into a vw by vh area, with the compare line and the view switch pinned to its bottom edge.
+
+    The Diff tab carries the difference, so the result needs no sentence anywhere else.
     """
     k = min(vw / art['w'], vh / art['h'])
     dw, dh = round(art['w'] * k), round(art['h'] * k)
     x0, y0 = (vw - dw) // 2, (vh - dh) // 2
     x = dw // 2
     src = art['src']
-    t = (f'<span class="tag on-art" style="left:20px;color:var(--mute)">Your SVG</span>'
-         f'<span class="tag on-art" style="right:20px">In game</span>') if tags else ''
-    switch = ''.join(f'<button class="{"on" if i == "Compare" else ""}">{i}</button>' for i in ('Compare', 'Game', 'Diff'))
+    switch = ('<button class="on">Compare</button><button>Game</button>'
+              '<button>Diff<span style="color:var(--faint);margin-left:8px">0.4%</span></button>')
     return f'''<div style="position:relative;width:{vw}px;height:{vh}px">
 <div style="position:absolute;left:{x0}px;top:{y0}px;width:{dw}px;height:{dh}px">
   <img src="{src}" alt="" style="position:absolute;inset:0;width:{dw}px;height:{dh}px">
   <img src="{src}" alt="{art['name']}" style="position:absolute;inset:0;width:{dw}px;height:{dh}px;clip-path:inset(0 0 0 {x}px);filter:saturate(1.15) contrast(1.05)">
   <div style="position:absolute;top:0;bottom:0;left:{x - 1}px;width:2px;background:var(--ink);mix-blend-mode:difference"></div>
   <div style="position:absolute;top:50%;left:{x}px;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--ink)"></div>
-  {t}
   <div class="seg on-art" style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%)">{switch}</div>
 </div>
 </div>'''
 
 
-def prow(label, value, chev=True, small=''):
-    s = f'<small style="margin-right:12px">{small}</small>' if small else ''
-    return f'<div class="prow"><span>{label}</span><b>{s}{value}{CHEV if chev else ""}</b></div>'
+def prow(label, value, chev=True):
+    return f'<div class="prow"><span>{label}</span><b>{value}{CHEV if chev else ""}</b></div>'
 
 
-SETTINGS3 = prow('Strokes', 'Full width') + prow('Gradients', 'Bands, step 12') + prow('Scale', '1')
-RESULT = '<p class="result"><b>124 shapes</b> and 4,816 vertices.<br>0.4% different from your SVG.</p>'
-COPY = '<div style="display:flex;flex-direction:column;align-items:center;gap:14px"><button class="primary">Copy LevelXML</button><button class="quiet">Download file</button></div>'
-OPEN = '<button class="quiet" style="font-size:14px">Open another SVG</button>'
+def file_name(size=30):
+    """The file name is the button that opens another SVG."""
+    return (f'<button style="display:inline-flex;align-items:center;gap:12px;font-size:{size}px;font-weight:600;letter-spacing:-.03em;line-height:1.1" title="Open another SVG">'
+            f'{{name}}<span style="color:var(--faint);display:inline-flex">{ICON_OPEN}</span></button>')
 
-# Small pictures of what each option does, for concept 4.
+
+def name_btn(art, size=30):
+    return file_name(size).replace('{name}', art['name'])
+
+
+COPY = (f'<div style="display:flex;align-items:center;gap:12px"><button class="primary" style="flex:1">Copy 124 shapes</button>'
+        f'<button title="Download" style="display:flex;align-items:center;justify-content:center;width:52px;height:52px;color:var(--mute)">{ICON_DOWN}</button></div>')
+MORE = '<button class="quiet" style="margin-top:6px;font-size:14px">More</button>'
+LESS = '<button class="quiet" style="margin-top:8px;font-size:14px">Less</button>'
+
+
+def grp(title, rows, first=False):
+    return f'<p class="h" style="margin:{0 if first else 18}px 0 2px">{title}</p>{rows}'
+
+
+SHAPE_ALL = (prow('Strokes', 'Full width') + prow('Stroke precision', '0.25 px', False) + prow('Gradients', 'Bands')
+             + prow('Color step', '12', False) + prow('Scale', '1', False))
+POSITION_ALL = prow('Placement', 'Centered') + prow('X, Y', '400, 5200', False)
+OUTPUT_ALL = prow('ID offset', '0', False) + prow('Group', 'On', False) + prow('Merge colors', 'On', False)
+SETTINGS3 = prow('Strokes', 'Full width') + prow('Gradients', 'Bands') + prow('Scale', '1', False)
+
+# Small pictures of what each option does.
 BLOB = 'M14 44C6 30 16 10 38 12s44-2 48 18-10 26-36 24S20 56 14 44z'
 
 
@@ -133,13 +156,34 @@ def bands_pic():
     return f'<svg viewBox="0 0 96 60"><clipPath id="bc"><rect width="96" height="60" rx="10"/></clipPath><g clip-path="url(#bc)">{rects}</g></svg>'
 
 
-def average_pic():
+def flat_pic():
     return '<svg viewBox="0 0 96 60"><rect width="96" height="60" rx="10" fill="#4a7cc9"/></svg>'
 
 
-def pics(label, items):
-    inner = ''.join(f'<button class="pic{" on" if on else ""}">{svg}{name}</button>' for name, svg, on in items)
-    return f'<div style="display:flex;flex-direction:column;gap:16px"><span class="h">{label}</span><div class="pics">{inner}</div></div>'
+def pics(items):
+    inner = ''.join(f'<button class="pic{" on" if on else ""}" title="{name}">{svg}{name}</button>' for name, svg, on in items)
+    return f'<div class="pics">{inner}</div>'
+
+
+STROKE_PICS = pics([('Full', stroke_pic(5), True), ('Thin', stroke_pic(1.2), False), ('None', stroke_pic(0), False)])
+GRADIENT_PICS = pics([('Bands', bands_pic(), True), ('Flat', flat_pic(), False)])
+
+
+def wordmark(left=56):
+    return f'<span class="wordmark" style="position:absolute;top:40px;left:{left}px">svg2hw</span>'
+
+
+def column(inner, open_=False, top=112):
+    just = 'flex-start' if open_ else 'center'
+    pad = f'{top}px' if open_ else '0'
+    return f'<aside style="position:relative;display:flex;flex-direction:column;justify-content:{just};padding:{pad} 48px 0 56px">{wordmark()}{inner}</aside>'
+
+
+def buy_box(art, open_=False):
+    settings = (f'<div class="tight" style="margin-top:32px">{grp("Shape", SHAPE_ALL, True)}{grp("Position", POSITION_ALL)}{grp("Output", OUTPUT_ALL)}</div>{LESS}'
+                if open_ else f'<div style="margin-top:32px">{SETTINGS3}</div>{MORE}')
+    inner = f'{name_btn(art)}{settings}<div style="margin-top:36px">{COPY}</div>'
+    return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner, open_)}</div>'
 
 
 def stack(label, value, chev=True):
@@ -147,61 +191,20 @@ def stack(label, value, chev=True):
     return f'<div style="display:flex;flex-direction:column;gap:4px"><span class="h">{label}</span><b style="display:inline-flex;align-items:center;font-weight:500;font-size:15px">{value}{c}</b></div>'
 
 
-def grp(title, rows, first=False):
-    return f'<p class="h" style="margin:{0 if first else 18}px 0 2px">{title}</p>{rows}'
-
-
-SHAPE_ALL = (prow('Strokes', 'Full width') + prow('Stroke precision', '0.25 px', False) + prow('Gradients', 'Bands')
-             + prow('Color step', '12', False) + prow('Scale', '1', False))
-POSITION_ALL = prow('Placement', 'Centered') + prow('X and Y', '400, 5200', False)
-OUTPUT_ALL = prow('ID offset', '0', False) + prow('Group shapes', 'On', False) + prow('Merge same-color shapes', 'On', False)
-FEWER = '<button class="quiet" style="margin-top:8px;font-size:14px">Fewer settings</button>'
-
-
-def col_header():
-    return f'<div style="position:absolute;top:40px;left:56px;right:48px;display:flex;justify-content:space-between;align-items:baseline"><span class="wordmark">svg2hw</span>{OPEN}</div>'
-
-
-def buy_box(art, open_=False):
-    title = f'<span style="font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.1">{art["name"]}</span>'
-    if open_:
-        settings = f'<div class="tight" style="margin-top:28px">{grp("Shape", SHAPE_ALL, True)}{grp("Position", POSITION_ALL)}{grp("Output", OUTPUT_ALL)}</div>{FEWER}'
-    else:
-        settings = f'<div style="margin-top:36px">{SETTINGS3}</div><button class="quiet" style="margin-top:6px;font-size:14px">More settings</button>'
-    return f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
-<section>{viewer(960, 960, art)}</section>
-<aside style="position:relative;display:flex;flex-direction:column;justify-content:{'flex-start' if open_ else 'center'};padding:{'112px' if open_ else '0'} 48px 0 56px">
-  <span class="wordmark" style="position:absolute;top:40px;left:56px">svg2hw</span>
-  <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">{title}{OPEN}</div>
-  <p class="result" style="margin-top:28px"><b>124 shapes</b> and 4,816 vertices.<br>0.4% different from your SVG.</p>
-  {settings}
-  <div style="margin-top:36px">{COPY}</div>
-</aside>
-</div>'''
-
-
 def buy_box_band(art, open_=False):
     """Buy box for a drawing wider than the space beside the column: the controls become a band below."""
-    title = f'<span style="font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.1">{art["name"]}</span>'
     if open_:
         g = lambda t, r: f'<div class="tight" style="width:280px">{grp(t, r, True)}</div>'
-        settings = f'<button class="quiet" style="font-size:14px;color:var(--ink)">Fewer</button>'
+        settings = '<button class="quiet" style="font-size:14px;color:var(--ink)">Less</button>'
         below = f'<div style="display:flex;gap:72px;padding:0 56px 36px 192px">{g("Shape", SHAPE_ALL)}{g("Position", POSITION_ALL)}{g("Output", OUTPUT_ALL)}</div>'
-        vh, align = 560, 'center'
+        vh = 560
     else:
-        settings = f'<div style="display:flex;gap:44px;align-items:flex-end">{stack("Strokes", "Full width")}{stack("Gradients", "Bands, step 12")}{stack("Scale", "1")}<button class="quiet" style="font-size:14px">More</button></div>'
-        below = ''
-        vh, align = 720, 'center'
+        settings = f'<div style="display:flex;gap:44px;align-items:flex-end">{stack("Strokes", "Full width")}{stack("Gradients", "Bands")}{stack("Scale", "1", False)}<button class="quiet" style="font-size:14px">More</button></div>'
+        below, vh = '', 720
     return f'''<div class="board" style="display:flex;flex-direction:column">
 <section>{viewer(1440, vh, art)}</section>
-<div style="flex:1;display:grid;grid-template-columns:auto 1fr auto 300px;gap:56px;align-items:center;padding:0 56px;max-height:240px">
-  <span class="wordmark">svg2hw</span>
-  <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
-    <div style="display:flex;align-items:baseline;gap:20px">{title}{OPEN}</div>
-    <p class="result"><b>124 shapes</b>, 0.4% different from your SVG.</p>
-  </div>
-  {settings}
-  {COPY}
+<div style="flex:1;display:grid;grid-template-columns:auto 1fr auto 320px;gap:56px;align-items:center;padding:0 56px;max-height:240px">
+  <span class="wordmark">svg2hw</span>{name_btn(art, 26)}{settings}{COPY}
 </div>
 {below}
 </div>'''
@@ -210,68 +213,43 @@ def buy_box_band(art, open_=False):
 def mirror(art, open_=False):
     if open_:
         h = lambda t: f'<p class="h" style="margin:10px 0 -4px;color:var(--mute)">{t}</p>'
-        settings = (f'<div style="margin-top:20px;display:flex;flex-direction:column;gap:12px">{h("Shape")}{stack("Strokes", "Full width")}{stack("Stroke precision", "0.25 px", False)}'
-                    f'{stack("Gradients", "Bands, step 12")}{stack("Scale", "1", False)}{h("Position")}{stack("Placement", "Centered")}{stack("X and Y", "400, 5200", False)}'
-                    f'{h("Output")}{stack("ID offset", "0", False)}{stack("Group, merge colors", "On, on", False)}</div>{FEWER}')
+        settings = (f'<div style="display:flex;flex-direction:column;gap:12px">{h("Shape")}{stack("Strokes", "Full width")}{stack("Stroke precision", "0.25 px", False)}'
+                    f'{stack("Gradients", "Bands")}{stack("Color step", "12", False)}{stack("Scale", "1", False)}{h("Position")}{stack("Placement", "Centered")}{stack("X, Y", "400, 5200", False)}'
+                    f'{h("Output")}{stack("ID offset", "0", False)}{stack("Group, merge colors", "On, on", False)}</div>{LESS}')
     else:
-        settings = (f'<div style="margin-top:28px;display:flex;flex-direction:column;gap:18px">{stack("Strokes", "Full width")}{stack("Gradients", "Bands, step 12")}{stack("Scale", "1")}</div>'
-                    '<button class="quiet" style="margin-top:24px;font-size:14px">More settings</button>')
+        settings = f'<div style="display:flex;flex-direction:column;gap:18px">{stack("Strokes", "Full width")}{stack("Gradients", "Bands")}{stack("Scale", "1", False)}</div>{MORE}'
     return f'''<div class="board" style="display:grid;grid-template-columns:1fr 960px 1fr">
 <aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 32px 0 40px">
-  <span class="wordmark" style="position:absolute;top:40px;left:40px">svg2hw</span>
-  <span style="font-size:24px;font-weight:600;letter-spacing:-.02em">Your SVG</span>
-  <div style="margin-top:28px;display:flex;flex-direction:column;gap:18px">{stack('File', art['name'], False)}{stack('Size', art['size'], False)}{stack('Paths', art['paths'], False)}</div>
-  <div style="margin-top:32px">{OPEN}</div>
+  {wordmark(40)}
+  {name_btn(art, 22)}
+  <span class="h" style="margin-top:10px">{art['size']}</span>
 </aside>
-<section>{viewer(960, 960, art, tags=False)}</section>
-<aside style="display:flex;flex-direction:column;justify-content:center;padding:0 40px 0 32px">
-  <span style="font-size:24px;font-weight:600;letter-spacing:-.02em">In game</span>
-  {settings}
-  <p class="result" style="margin-top:32px"><b>124 shapes</b>, 0.4%<br>different from yours.</p>
-  <button class="primary" style="margin-top:20px;height:48px;font-size:15px">Copy</button>
-</aside>
-</div>'''
-
-
-def result_first(art):
-    return f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
 <section>{viewer(960, 960, art)}</section>
-<aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 48px 0 56px">
-  {col_header()}
-  <div style="display:flex;flex-direction:column;gap:14px">
-    <span class="h">{art['name']}</span>
-    <span class="big">0.4%</span>
-    <p class="result">different from your SVG, in <b>124 shapes</b><br>and 4,816 vertices.</p>
-  </div>
-  <div style="margin-top:48px">
-    {prow('Strokes', 'Full width')}{prow('Gradients', 'Bands')}{prow('Color step', '12', False)}{prow('Scale', '1', False)}
-    {prow('Position', '', True, 'Centered, 400, 5200')}{prow('Output', '', True, 'Merged, grouped')}
-  </div>
-  <div style="margin-top:40px">{COPY}</div>
+<aside style="display:flex;flex-direction:column;justify-content:center;padding:0 40px 0 32px">
+  {settings}
+  <button class="primary" style="margin-top:32px;height:48px;font-size:15px">Copy</button>
 </aside>
 </div>'''
+
+
+def result_first(art, open_=False):
+    rows = (prow('Strokes', 'Full width') + prow('Gradients', 'Bands') + prow('Color step', '12', False) + prow('Scale', '1', False)
+            + prow('Position', 'Centered') + prow('Output', 'Merged'))
+    inner = (f'<div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start">{name_btn(art, 15)}'
+             f'<span class="big">99.6%</span><span class="result">match</span></div>'
+             f'<div style="margin-top:44px">{rows}</div><div style="margin-top:40px">{COPY}</div>')
+    return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner)}</div>'
 
 
 def show_dont_name(art, open_=False):
     if open_:
-        rows = (f'<div class="tight" style="margin-top:24px">{prow("Color step", "12", False)}{prow("Scale", "1", False)}{prow("Stroke precision", "0.25 px", False)}'
-                f'{grp("Position", POSITION_ALL)}{grp("Output", OUTPUT_ALL)}</div>{FEWER}')
-        gap = 20
+        rows = (f'<div class="tight" style="margin-top:28px">{prow("Color step", "12", False)}{prow("Scale", "1", False)}{prow("Stroke precision", "0.25 px", False)}'
+                f'{grp("Position", POSITION_ALL)}{grp("Output", OUTPUT_ALL)}</div>{LESS}')
     else:
-        rows = f'<div style="margin-top:32px">{prow("Color step", "12", False)}{prow("Scale", "1", False)}</div><button class="quiet" style="margin-top:6px;font-size:14px">More settings</button>'
-        gap = 40
-    return f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
-<section>{viewer(960, 960, art)}</section>
-<aside class="{'small-pics' if open_ else ''}" style="position:relative;display:flex;flex-direction:column;justify-content:{'flex-start' if open_ else 'center'};padding:{'104px' if open_ else '0'} 48px 0 56px">
-  {col_header()}
-  <div style="display:flex;flex-direction:column;gap:{gap}px">
-    {pics('Strokes', [('Full width', stroke_pic(5), True), ('1 px line', stroke_pic(1.2), False), ('None', stroke_pic(0), False)])}
-    {pics('Gradients', [('Bands', bands_pic(), True), ('One color', average_pic(), False)])}
-  </div>
-  {rows}
-  <div style="margin-top:{gap}px;display:flex;flex-direction:column;gap:24px">{RESULT}{COPY}</div>
-</aside>
-</div>'''
+        rows = f'<div style="margin-top:28px">{prow("Color step", "12", False)}{prow("Scale", "1", False)}</div>{MORE}'
+    inner = (f'{name_btn(art)}<div style="margin-top:40px;display:flex;flex-direction:column;gap:28px">{STROKE_PICS}{GRADIENT_PICS}</div>'
+             f'{rows}<div style="margin-top:36px">{COPY}</div>')
+    return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner, open_, 104)}</div>'
 
 
 concepts = [('Buy box', buy_box), ('Mirror', mirror), ('Result first', result_first), ("Show, don't name", show_dont_name)]
@@ -284,21 +262,23 @@ def shrunk(board, label):
             f'<div style="width:{1440 * SCALE}px;height:{960 * SCALE}px;overflow:hidden"><div style="transform:scale({SCALE});transform-origin:0 0">{board}</div></div></figure>')
 
 
+# Show, don't name first: the user liked it most.
+order = [concepts[3], concepts[0], concepts[1], concepts[2]]
 sections = ''
-for i, (title, make) in enumerate(concepts):
+for i, (title, make) in enumerate(order):
     row = ''.join(shrunk(make(ARTS[k]), label) for k, label in [('square', 'Square, 1:1'), ('wide', 'Wide, 2:1'), ('tall', 'Tall, 2:3')])
     if make is buy_box:
-        row += shrunk(buy_box_band(ARTS['wide']), 'Wide, 2:1, adapted: controls below')
-        row += shrunk(buy_box(ARTS['square'], True), 'More settings open')
-        row += shrunk(buy_box_band(ARTS['wide'], True), 'Wide, adapted, more settings open')
+        row += shrunk(buy_box_band(ARTS['wide']), 'Wide, 2:1, controls below')
+        row += shrunk(buy_box(ARTS['square'], True), 'More open')
+        row += shrunk(buy_box_band(ARTS['wide'], True), 'Wide, controls below, more open')
     elif make is not result_first:
-        row += shrunk(make(ARTS['square'], True), 'More settings open')
+        row += shrunk(make(ARTS['square'], True), 'More open')
     sections += f'<section class="opt" id="o{i + 1}"><h2>{i + 1}. {title}</h2><div style="display:flex;flex-wrap:wrap;gap:40px 32px;width:{3 * 1440 * SCALE + 64}px">{row}</div></section>'
 
 html = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 8</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 9</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw redesign, round 8: other drawings</h1><p>The four concepts from round 7, each with a square, a wide and a tall SVG, at half size. The drawing is fitted into its area; the labels and the view switch are pinned to the drawing's edges, so they stay on the picture. Wide drawings leave empty bands beside a column, so 1 also shows the fix: when the drawing is wider than the space beside the column, the controls move to a band below. Concepts with a More settings link also show it open: the rest of the settings open in place, grouped, and nothing covers the drawing.</p></header>
+<header><h1>svg2hw redesign, round 9: less text</h1><p>Same concepts, a third of the words. The file name opens another SVG. Copy says how many shapes. The Diff tab says how far off it is. Download is an icon. No labels on the drawing.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(html, encoding='utf8')
