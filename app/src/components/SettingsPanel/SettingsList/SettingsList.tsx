@@ -38,8 +38,6 @@ const PLACEMENT_OPTIONS: SelectOption<Placement>[] = [
 const TIPS = {
   strokes:
     'How outlines are drawn. Full width turns each stroke into filled art at its real width, with its caps, joins and dashes. 1 px line uses the game\'s own thin outline. None leaves strokes out.',
-  strokePrecision:
-    'How closely stroke outlines follow the true curve, in pixels. Smaller is closer and uses more vertices. Only used with full-width strokes.',
   gradients: 'Bands cuts each gradient into stripes of its colors. One color fills it with the average of its colors.',
   colorStep:
     'How much the color changes from one band to the next, 2 to 128. Smaller looks smoother and uses more shapes. Only used with bands.',
@@ -88,16 +86,12 @@ export function SettingsList({ options, onChange, naturalSize }: SettingsListPro
     onChange({ scale: newHeight / naturalSize.height })
   }
 
-  const usesStrokeWidth = options.strokes === 'shape'
   const usesBands = options.gradients === 'bands'
 
   return (
     <div className="settings-list">
       <SettingRow label="Strokes" tip={TIPS.strokes}>
         <SelectInput label="Strokes" value={options.strokes} options={STROKE_OPTIONS} onChange={(strokes) => onChange({ strokes })} />
-      </SettingRow>
-      <SettingRow label="Stroke precision" tip={TIPS.strokePrecision} inactive={!usesStrokeWidth}>
-        <NumberInput label="Stroke precision" value={options.strokeTolerance} min={0.01} unit="px" onChange={(strokeTolerance) => onChange({ strokeTolerance })} />
       </SettingRow>
       <SettingRow label="Gradients" tip={TIPS.gradients}>
         <SelectInput label="Gradients" value={options.gradients} options={GRADIENT_OPTIONS} onChange={(gradients) => onChange({ gradients })} />

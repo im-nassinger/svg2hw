@@ -84,7 +84,7 @@
   from `visibleRect` in `lib/viewTransform.ts`. Viewer background and the diff heatmap's "same"
   color are the page background.
 - `SettingsPanel`: logo, file name (button, opens another SVG), `SettingsList`,
-  `CopyBar` ("Copy LevelXML" and a download icon). Rows: Strokes (select), Stroke precision,
+  `CopyBar` ("Copy LevelXML" and a download icon). Rows: Strokes (select) (Stroke precision was removed: always 0.25 px, finer for thin strokes),
   Gradients (select), Color step, Width, Height, Placement (select), X, Y, ID offset, Group, Merge
   colors, Decimals. Each row shows a tooltip on hover or focus (`SettingRow`, left of the column).
 - Width and Height replace Scale: linked, `scale = width / naturalWidth`, natural size =
