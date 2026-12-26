@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next session: the redesign mockups** ("The redesign mockup" below). 5 layouts are built and
+- **Next session: the redesign mockups** ("The redesign mockup" below). Round 4 (5 concepts) is
   waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
@@ -143,16 +143,25 @@ color-to-transparent fade).
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
 ## The redesign mockup (next)
-- Status: 5 layouts built, the user hasn't picked yet. `design/mockups/build.py` writes
-  `out/index.html` (uses `art.txt` for the drawing). Mockups only, nothing in `app/` changed yet.
+- Status: round 4 built, the user hasn't picked yet. `design/mockups/build.py` writes
+  `out/index.html` (copies `woman.svg`, gitignored third-party art, as the drawing). Mockups only,
+  nothing in `app/` changed yet.
+- What the user rejected, and why (keep it in mind):
+  - Round 1: too many background tones and panels. They want clean, professional, premium, no
+    borders and as few backgrounds as possible.
+  - Round 2 (one background, grouped by space): Desk was "most promising".
+  - Round 3 (5 Desk variations): "lazy", too close to round 2. Too much text spread over the screen,
+    so the UX looked like it had no intent and things had no reason to be where they are. The
+    windmill example drawing was also rejected; they chose the woman SVG.
+- Round 4 principles: the drawing is the subject; everything else in as few places as possible
+  (look, change, take); only Strokes, Gradients and Scale visible, the rest under More settings or a
+  popover; the result said once as a sentence; Copy the only accent; no monospace. Each board has a
+  "why" note. Concepts: 1 Look, change, take; 2 One column; 3 Before and after (drag compare);
+  4 Nothing until you ask (Adjust popover); 5 Settings as a sentence.
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
   `~/projects/portfolio`).
-- Layouts (1440x960 each): 1 Workbench (sidebar with settings and files, big viewer, stats row, Copy
-  bar); 2 Viewer first (full-bleed drawing, floating file switcher, settings panel on the right);
-  3 Three steps (01 Drop / 02 Check / 03 Paste); 4 Three panes (files, viewer, settings + stats + XML);
-  5 Side by side (Source next to In game, settings bar on top, diff % bar at the bottom).
 - Look from the portfolio (`src/site/styles/tokens.css`, `docs/rules.md` there): bg `#0c0a0f`, panels
   `#15121a` / `#1e1a25` / `#29242f`, ink `#f1ecf6`, mute `#9a93a6`, accent lime `#c8ff4d` (also orange
   `#ffb347`, pink `#ff6b9a`, violet `#9a86ff`, teal `#4de0c8`). Bricolage Grotesque headings and
