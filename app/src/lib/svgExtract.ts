@@ -12,12 +12,38 @@ import { IDENTITY, multiply, transformSubpaths, type Matrix, type Subpath } from
 import { parsePath, shapeToPathData } from './pathParser'
 import { parseTransform } from './transform'
 
+export type FillRule = 'nonzero' | 'evenodd'
+export type LineCap = 'butt' | 'round' | 'square'
+export type LineJoin = 'miter' | 'round' | 'bevel'
+
+/**
+ * Stroke geometry is kept in the element's own user space with its transform,
+ * because SVG strokes are drawn before the transform: a scaled or skewed
+ * element gets a scaled or skewed pen. Outlining in local space and then
+ * transforming the outline is exact.
+ */
+export interface StrokeStyle {
+  /** Alpha already includes stroke-opacity. */
+  paint: Rgba
+  /** Width in local units. */
+  width: number
+  cap: LineCap
+  join: LineJoin
+  miterLimit: number
+  /** Dash lengths in local units, already doubled when odd; empty = solid. */
+  dashes: number[]
+  dashOffset: number
+  localSubpaths: Subpath[]
+  transform: Matrix
+}
+
 export interface ArtSource {
+  /** Absolute subpaths (transforms baked in), used for the fill. */
   subpaths: Subpath[]
   /** Fill color; alpha already includes fill-opacity. null = no fill. */
   fill: Rgba | null
-  stroke: Rgba | null
-  strokeWidth: number
+  fillRule: FillRule
+  stroke: StrokeStyle | null
   /** Product of element + ancestor `opacity`. */
   opacity: number
   tag: string
@@ -49,18 +75,30 @@ const GEOMETRY = new Set(['path', 'rect', 'circle', 'ellipse', 'line', 'polyline
 interface StyleCtx {
   fill: string
   'fill-opacity': string
+  'fill-rule': string
   stroke: string
   'stroke-opacity': string
   'stroke-width': string
+  'stroke-linecap': string
+  'stroke-linejoin': string
+  'stroke-miterlimit': string
+  'stroke-dasharray': string
+  'stroke-dashoffset': string
   visibility: string
   color: string
 }
 const ROOT_CTX: StyleCtx = {
   fill: 'black',
   'fill-opacity': '1',
+  'fill-rule': 'nonzero',
   stroke: 'none',
   'stroke-opacity': '1',
   'stroke-width': '1',
+  'stroke-linecap': 'butt',
+  'stroke-linejoin': 'miter',
+  'stroke-miterlimit': '4',
+  'stroke-dasharray': 'none',
+  'stroke-dashoffset': '0',
   visibility: 'visible',
   color: 'black',
 }
@@ -139,6 +177,56 @@ function parseLength(v: string | null): number | null {
   return parseFloat(m[1]) * k
 }
 
+function parseStrokeLength(value: string): number {
+  const length = parseLength(value)
+  if (length !== null) return length
+  const plain = parseFloat(value)
+  if (Number.isFinite(plain)) return plain
+  return NaN
+}
+
+function parseDashes(value: string): number[] {
+  const trimmed = value.trim()
+  if (trimmed === '' || trimmed === 'none') return []
+  const lengths = trimmed.split(/[\s,]+/).filter(Boolean).map(parseStrokeLength)
+  const invalid = lengths.some((length) => !Number.isFinite(length) || length < 0)
+  if (invalid) return []
+  const total = lengths.reduce((sum, length) => sum + length, 0)
+  if (total <= 0) return []
+  // An odd list repeats once to make it even (SVG spec).
+  if (lengths.length % 2 === 1) return [...lengths, ...lengths]
+  return lengths
+}
+
+function asCap(value: string): LineCap {
+  if (value === 'round' || value === 'square') return value
+  return 'butt'
+}
+
+function asJoin(value: string): LineJoin {
+  if (value === 'round' || value === 'bevel') return value
+  // miter-clip and arcs (SVG 2) have no outliner equivalent; miter is closest.
+  return 'miter'
+}
+
+function strokeStyle(paint: Rgba, ctx: StyleCtx, localSubpaths: Subpath[], transform: Matrix): StrokeStyle | null {
+  const width = parseStrokeLength(ctx['stroke-width'])
+  if (!(width > 0)) return null
+  const miterLimit = parseFloat(ctx['stroke-miterlimit'])
+  const dashOffset = parseStrokeLength(ctx['stroke-dashoffset'])
+  return {
+    paint,
+    width,
+    cap: asCap(ctx['stroke-linecap']),
+    join: asJoin(ctx['stroke-linejoin']),
+    miterLimit: miterLimit >= 1 ? miterLimit : 4,
+    dashes: parseDashes(ctx['stroke-dasharray']),
+    dashOffset: Number.isFinite(dashOffset) ? dashOffset : 0,
+    localSubpaths,
+    transform,
+  }
+}
+
 export interface ExtractOptions {
   /** Resolve styles with getComputedStyle (full CSS cascade). Default: true when a DOM is available. */
   computedStyles?: boolean
@@ -151,11 +239,16 @@ export function extractSvg(svgText: string, options: ExtractOptions = {}): Extra
   if (parseErr || !root || root.localName !== 'svg') {
     throw new Error('Not a valid SVG file' + (parseErr ? ': ' + (parseErr.textContent ?? '').trim().split('\n')[0] : ''))
   }
-  sanitize(root)
-
   const warnings: string[] = []
   const counts = new Map<string, number>()
   const note = (msg: string) => counts.set(msg, (counts.get(msg) ?? 0) + 1)
+
+  // sanitize() removes these before the walk could see them, so count them first.
+  for (const removed of ['image', 'foreignObject']) {
+    const found = root.getElementsByTagName(removed).length
+    for (let i = 0; i < found; i++) note(`Ignored ${UNSUPPORTED[removed]}`)
+  }
+  sanitize(root)
 
   // Mount in a closed shadow root for computed styles (browser only).
   let host: HTMLElement | null = null
@@ -266,15 +359,14 @@ export function extractSvg(svgText: string, options: ExtractOptions = {}): Extra
       if (error) note('Some path data had errors (drawn up to the error)')
       if (!subpaths.length) return
       const fill = paint(ctx.fill, ctx, ctx['fill-opacity'])
-      const stroke = paint(ctx.stroke, ctx, ctx['stroke-opacity'])
-      const sw = parseFloat(ctx['stroke-width'])
+      const strokePaint = paint(ctx.stroke, ctx, ctx['stroke-opacity'])
+      const stroke = strokePaint ? strokeStyle(strokePaint, ctx, subpaths, local) : null
       if (!fill && !stroke) return
-      const lin = Math.sqrt(Math.abs(local[0] * local[3] - local[1] * local[2])) || 1
       items.push({
         subpaths: transformSubpaths(subpaths, local),
         fill,
-        stroke: stroke && sw > 0 ? stroke : null,
-        strokeWidth: (Number.isFinite(sw) ? sw : 1) * lin,
+        fillRule: ctx['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero',
+        stroke,
         opacity,
         tag,
       })

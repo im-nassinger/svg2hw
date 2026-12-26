@@ -1,50 +1,41 @@
 import { describe, expect, it } from 'vitest'
-import { buildLevelXml, buildVertexLoop, DEFAULT_OPTIONS, highestArtId } from './levelxml'
+import { buildLevelXml, buildOpenLine, DEFAULT_OPTIONS, highestArtId } from './levelxml'
+import { IDENTITY } from './geom'
 import { parsePath } from './pathParser'
-import type { ArtSource } from './svgExtract'
+import type { ArtSource, StrokeStyle } from './svgExtract'
 
 const art = (d: string, rgb = 0xff0000): ArtSource => ({
   subpaths: parsePath(d).subpaths,
   fill: { rgb, alpha: 1 },
   stroke: null,
-  strokeWidth: 1,
   opacity: 1,
   tag: 'path',
 })
 
+const strokeOf = (d: string, overrides: Partial<StrokeStyle> = {}): StrokeStyle => ({
+  paint: { rgb: 255, alpha: 1 },
+  width: 1,
+  cap: 'butt',
+  join: 'miter',
+  miterLimit: 4,
+  dashes: [],
+  dashOffset: 0,
+  localSubpaths: parsePath(d).subpaths,
+  transform: IDENTITY,
+  ...overrides,
+})
+
 const vAttrs = (xml: string) => [...xml.matchAll(/ v(\d+)="([^"]+)"/g)].map((m) => m[2])
 
-describe('buildVertexLoop', () => {
-  it('closed square: one vertex per corner, no duplicates', () => {
-    const v = buildVertexLoop(parsePath('M0 0 H10 V10 H0 Z').subpaths, false)
-    expect(v.map((x) => x.p)).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }])
+describe('buildOpenLine', () => {
+  const points = (d: string) => buildOpenLine(parsePath(d).subpaths[0]).map((x) => `${x.p.x},${x.p.y}`)
+
+  it('keeps an open path as is', () => {
+    expect(points('M0 0 L10 0 L10 10')).toEqual(['0,0', '10,0', '10,10'])
   })
 
-  it('handles are relative to their vertex; closing curve goes on v0', () => {
-    const v = buildVertexLoop(parsePath('M0 0 C0 -5 10 -5 10 0 C10 5 0 5 0 0 Z').subpaths, false)
-    expect(v).toHaveLength(2)
-    expect(v[0].hout).toEqual({ x: 0, y: -5 })
-    expect(v[1].hin).toEqual({ x: 0, y: -5 })
-    expect(v[1].hout).toEqual({ x: 0, y: 5 })
-    expect(v[0].hin).toEqual({ x: 0, y: 5 })
-  })
-
-  it('two subpaths are joined through bridges back to the first point', () => {
-    const v = buildVertexLoop(parsePath('M0 0 H10 V10 H0 Z M3 3 H6 V6 H3 Z').subpaths, false)
-    expect(v.map((x) => `${x.p.x},${x.p.y}`)).toEqual([
-      '0,0', '10,0', '10,10', '0,10', '0,0', // outer + explicit return to its start (= P0)
-      '3,3', '6,3', '6,6', '3,6', '3,3', //   inner + return; auto-close bridges back to v0
-    ])
-  })
-
-  it('open subpath keeps its end point', () => {
-    const v = buildVertexLoop(parsePath('M0 0 L10 0 L10 10').subpaths, false)
-    expect(v).toHaveLength(3)
-  })
-
-  it('retrace walks an open path forward and back', () => {
-    const v = buildVertexLoop(parsePath('M0 0 L10 0 L10 10').subpaths, true)
-    expect(v.map((x) => `${x.p.x},${x.p.y}`)).toEqual(['0,0', '10,0', '10,10', '10,0'])
+  it('repeats the start vertex for a closed path, since open art draws no closing edge', () => {
+    expect(points('M0 0 L10 0 L10 10 Z')).toEqual(['0,0', '10,0', '10,10', '0,0'])
   })
 })
 
@@ -89,12 +80,27 @@ describe('buildLevelXml', () => {
     expect(loose).not.toContain('<g ')
   })
 
-  it('skips unfilled shapes unless outlines are on', () => {
-    const line: ArtSource = { ...art('M0 0 L10 0 L10 10'), fill: null, stroke: { rgb: 255, alpha: 1 } }
-    expect(buildLevelXml([line], opts).shapes).toBe(0)
-    const res = buildLevelXml([line], { ...opts, strokes: 'outline' })
+  it('ignores strokes when asked', () => {
+    const line: ArtSource = { ...art('M0 0 L10 0 L10 10'), fill: null, stroke: strokeOf('M0 0 L10 0 L10 10') }
+    expect(buildLevelXml([line], { ...opts, strokes: 'ignore' }).shapes).toBe(0)
+  })
+
+  it('thin strokes become open lines (f="f") drawn with the outline color', () => {
+    const line: ArtSource = { ...art('M0 0 L10 0 L10 10'), fill: null, stroke: strokeOf('M0 0 L10 0 L10 10') }
+    const res = buildLevelXml([line], { ...opts, strokes: 'thin' })
     expect(res.shapes).toBe(1)
     expect(res.xml).toContain('p8="-1" p9="255"')
+    expect(res.xml).toContain('<v f="f"')
+    expect(vAttrs(res.xml)).toHaveLength(3)
+  })
+
+  it('full-width strokes are drawn after the fill as filled art', () => {
+    const shape: ArtSource = { ...art('M0 0 L10 0'), stroke: strokeOf('M0 0 L10 0', { width: 2 }) }
+    const res = buildLevelXml([shape], { ...opts, strokes: 'shape' })
+    // The fill (a degenerate line) is dropped, the stroke is a 10 x 2 box.
+    expect(res.shapes).toBe(1)
+    expect(res.xml).toContain('p2="10" p3="2"')
+    expect(res.xml).toContain('p8="255" p9="-1"')
   })
 
   it('opacity combines element opacity and paint alpha', () => {

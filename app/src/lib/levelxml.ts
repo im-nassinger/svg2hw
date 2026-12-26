@@ -7,12 +7,21 @@
  *  - handles are offsets from their own vertex
  *  - the loop always closes last → first; n must equal the number of v#
  */
+import { bridgeHoles } from './bridgeHoles'
 import type { Rgba } from './color'
+import { fillShapes } from './fillShapes'
 import { near, sub, type Pt, type Seg, type Subpath } from './geom'
+import { isZero, straightVertices, ZERO, type HwVertex } from './hwVertex'
+import { effectiveStrokeWidth, outlineStroke } from './strokeOutline'
 import type { ArtSource } from './svgExtract'
 
 export type Placement = 'centered' | 'shared'
-export type StrokeMode = 'ignore' | 'outline'
+/**
+ * ignore: drop strokes.
+ * thin: the game's own 1px outline (p9); stroke-only paths become open lines (f="f").
+ * shape: outline the stroke at its real width as filled art (caps, joins, dashes).
+ */
+export type StrokeMode = 'ignore' | 'thin' | 'shape'
 
 export interface BuildOptions {
   /** 1 = each shape centered on its own bbox; 2 = all shapes share one frame (original converter). */
@@ -26,6 +35,8 @@ export interface BuildOptions {
   /** Wrap everything in one <g> group (like the original). */
   group: boolean
   strokes: StrokeMode
+  /** Max distance between a stroke outline and the true curve, in output px. */
+  strokeTolerance: number
   decimals: number
 }
 
@@ -36,22 +47,20 @@ export const DEFAULT_OPTIONS: BuildOptions = {
   y: 5200,
   idOffset: 0,
   group: true,
-  strokes: 'ignore',
+  strokes: 'shape',
+  strokeTolerance: 0.25,
   decimals: 2,
 }
 
-/** One art vertex. Position is absolute until placement; handles are relative to the vertex. */
-export interface HwVertex {
-  p: Pt
-  hin: Pt
-  hout: Pt
-}
+export type { HwVertex }
 
 export interface HwShape {
   vertices: HwVertex[]
   fill: number // -1 = none
   outline: number // -1 = none
   opacity: number // 0..100
+  /** f="t": filled and closed. f="f": an open line, drawn with the outline only. */
+  closed: boolean
 }
 
 export interface BuildResult {
@@ -60,20 +69,16 @@ export interface BuildResult {
   vertices: number
   maxVertices: number
   bounds: { width: number; height: number }
+  /** SVG user units -> stage coordinates: stage = user * scale + (x, y). */
+  stageTransform: { scale: number; x: number; y: number }
   warnings: string[]
 }
 
-const ZERO: Pt = { x: 0, y: 0 }
-const isZero = (p: Pt) => Math.abs(p.x) < 1e-9 && Math.abs(p.y) < 1e-9
 const NEAR = 1e-6
 
 /** Drops zero-length straight segments (e.g. a Z right after returning to the start). */
 function cleanSegs(segs: Seg[]): Seg[] {
   return segs.filter((s) => !(near(s.p0, s.p1, NEAR) && (!s.c1 || (near(s.c1, s.p0, NEAR) && near(s.c2!, s.p0, NEAR)))))
-}
-
-function reverseSeg(s: Seg): Seg {
-  return s.c1 && s.c2 ? { p0: s.p1, c1: s.c2, c2: s.c1, p1: s.p0 } : { p0: s.p1, p1: s.p0 }
 }
 
 interface Loop {
@@ -88,17 +93,11 @@ interface Loop {
  * outgoing handle comes from this segment's c1, the incoming one from the
  * previous segment's c2. An open subpath also gets its end vertex; the game
  * then closes it with a straight line (same as an SVG fill does).
- * With `retrace`, open subpaths are walked forward then backward so the
- * outline looks like an open line instead of getting a closing edge.
  */
-function subpathLoop(sp: Subpath, retrace: boolean): Loop | null {
-  let segs = cleanSegs(sp.segs)
+function subpathLoop(sp: Subpath): Loop | null {
+  const segs = cleanSegs(sp.segs)
   if (!segs.length) return null
   const start = segs[0].p0
-  const endsAtStart = near(segs[segs.length - 1].p1, start, NEAR)
-  if (!endsAtStart && retrace) {
-    segs = [...segs, ...segs.slice().reverse().map(reverseSeg)]
-  }
   const verts: HwVertex[] = segs.map((s, i) => {
     const prev = i > 0 ? segs[i - 1] : null
     return {
@@ -118,33 +117,6 @@ function subpathLoop(sp: Subpath, retrace: boolean): Loop | null {
   return { verts, closingIn, start }
 }
 
-/**
- * Several subpaths → one loop (art has no compound paths). Same scheme as the
- * original converter: after each subpath, return to its start, then bridge
- * back to the very first point P0 before starting the next subpath. Bridges go
- * out and back along the same line, so they enclose no area; holes then show
- * wherever the game's fill rule treats overlap as a hole.
- */
-export function buildVertexLoop(subpaths: Subpath[], retrace: boolean): HwVertex[] {
-  const loops = subpaths.map((sp) => subpathLoop(sp, retrace)).filter((l): l is Loop => !!l)
-  if (!loops.length) return []
-  if (loops.length === 1) {
-    const { verts, closingIn } = loops[0]
-    verts[0] = { ...verts[0], hin: closingIn }
-    return verts
-  }
-  const P0 = loops[0].start
-  const out: HwVertex[] = []
-  loops.forEach((l, k) => {
-    out.push(...l.verts)
-    // Explicitly return to this subpath's start (carries the closing curve).
-    out.push({ p: l.start, hin: l.closingIn, hout: ZERO })
-    if (k > 0 && k < loops.length - 1) out.push({ p: P0, hin: ZERO, hout: ZERO })
-  })
-  // The game's auto-close (last → v0 = P0) is the final bridge back.
-  return mergeDuplicates(out)
-}
-
 /** Merges consecutive coincident vertices when the zero-length piece between them is straight. */
 function mergeDuplicates(vs: HwVertex[]): HwVertex[] {
   const out: HwVertex[] = []
@@ -161,31 +133,101 @@ function colorOf(c: Rgba | null): number {
   return c ? c.rgb : -1
 }
 
-export function toHwShapes(items: ArtSource[], strokes: StrokeMode): { shapes: HwShape[]; warnings: string[] } {
+/**
+ * One subpath as an open line (f="f"). The game draws no closing edge for open
+ * art, so a closed subpath gets its start vertex again at the end.
+ */
+export function buildOpenLine(subpath: Subpath): HwVertex[] {
+  const loop = subpathLoop(subpath)
+  if (!loop) return []
+  const segs = cleanSegs(subpath.segs)
+  const lastSegment = segs[segs.length - 1]
+  const returnsToStart = near(lastSegment.p1, loop.start, NEAR)
+  if (!returnsToStart) return loop.verts
+  const closingVertex = { p: loop.start, hin: loop.closingIn, hout: ZERO }
+  return mergeDuplicates([...loop.verts, closingVertex])
+}
+
+function hasEnoughVertices(vertices: HwVertex[], closed: boolean) {
+  const hasCurve = vertices.some((v) => !isZero(v.hin) || !isZero(v.hout))
+  if (!closed) return vertices.length >= 2
+  if (hasCurve) return vertices.length >= 2
+  return vertices.length >= 3
+}
+
+function toOpacity(opacity: number, paintAlpha: number) {
+  const combined = Math.max(0, Math.min(1, opacity * paintAlpha))
+  return Math.round(combined * 100)
+}
+
+export interface ShapeOptions {
+  strokes: StrokeMode
+  scale: number
+  strokeTolerance: number
+}
+
+export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes: HwShape[]; warnings: string[] } {
   const shapes: HwShape[] = []
-  let strokeOnly = 0
-  let strokeWidthLost = 0
+  let strokesSkipped = 0
+  let thinWidthLost = 0
+  let fillsFlattened = 0
+  const tolerance = options.strokeTolerance > 0 ? options.strokeTolerance : 0.25
+
+  const push = (shape: HwShape) => {
+    if (hasEnoughVertices(shape.vertices, shape.closed)) shapes.push(shape)
+  }
+
   for (const it of items) {
-    const useStroke = strokes === 'outline' && !!it.stroke
-    if (!it.fill && !useStroke) {
-      if (it.stroke) strokeOnly++
+    const stroke = it.stroke
+    const thinOutline = options.strokes === 'thin' && stroke ? colorOf(stroke.paint) : -1
+
+    if (it.fill) {
+      const fill = fillShapes(it.subpaths, it.fillRule, tolerance / options.scale)
+      if (fill.flattened) fillsFlattened++
+      for (const vertices of fill.loops) {
+        push({
+          vertices,
+          fill: colorOf(it.fill),
+          outline: thinOutline,
+          opacity: toOpacity(it.opacity, it.fill.alpha),
+          closed: true,
+        })
+      }
+    }
+    if (!stroke) continue
+
+    if (options.strokes === 'ignore') {
+      strokesSkipped++
       continue
     }
-    if (useStroke && it.strokeWidth > 1.5) strokeWidthLost++
-    const vertices = buildVertexLoop(it.subpaths, !it.fill && useStroke)
-    const hasCurve = vertices.some((v) => !isZero(v.hin) || !isZero(v.hout))
-    if (vertices.length < (hasCurve ? 2 : 3)) continue
-    const paintAlpha = it.fill ? it.fill.alpha : (it.stroke?.alpha ?? 1)
-    shapes.push({
-      vertices,
-      fill: colorOf(it.fill),
-      outline: useStroke ? colorOf(it.stroke) : -1,
-      opacity: Math.round(Math.max(0, Math.min(1, it.opacity * paintAlpha)) * 100),
-    })
+
+    const strokeOpacity = toOpacity(it.opacity, stroke.paint.alpha)
+    if (options.strokes === 'thin') {
+      if (effectiveStrokeWidth(stroke) * options.scale > 1.5) thinWidthLost++
+      if (it.fill) continue
+      for (const subpath of it.subpaths) {
+        push({ vertices: buildOpenLine(subpath), fill: -1, outline: thinOutline, opacity: strokeOpacity, closed: false })
+      }
+      continue
+    }
+
+    for (const polygon of outlineStroke(stroke, tolerance, options.scale)) {
+      push({
+        vertices: straightVertices(bridgeHoles(polygon)),
+        fill: colorOf(stroke.paint),
+        outline: -1,
+        opacity: strokeOpacity,
+        closed: true,
+      })
+    }
   }
+
   const warnings: string[] = []
-  if (strokeOnly) warnings.push(`${strokeOnly} stroke-only shape(s) skipped. Set Strokes to "Thin outline" to keep them`)
-  if (strokeWidthLost) warnings.push('Stroke width is not supported, so outlines are always thin')
+  if (fillsFlattened) {
+    warnings.push(`${fillsFlattened} path(s) cross themselves, so their fill was outlined with straight edges to look right in game`)
+  }
+  if (strokesSkipped) warnings.push(`${strokesSkipped} stroke(s) ignored`)
+  if (thinWidthLost) warnings.push('Thin outlines are always 1px wide. Choose "Full width" to keep the stroke width')
   return { shapes, warnings }
 }
 
@@ -216,9 +258,9 @@ function bboxOf(vs: HwVertex[]) {
 }
 
 export function buildLevelXml(items: ArtSource[], opts: BuildOptions): BuildResult {
-  const { shapes, warnings } = toHwShapes(items, opts.strokes)
   const d = opts.decimals
   const s = opts.scale > 0 && Number.isFinite(opts.scale) ? opts.scale : 1
+  const { shapes, warnings } = toHwShapes(items, { strokes: opts.strokes, scale: s, strokeTolerance: opts.strokeTolerance })
 
   // Scale, then move the drawing so its top-left (by anchor points) is at (x, y).
   const scaled = shapes.map((sh) => ({
@@ -244,7 +286,8 @@ export function buildLevelXml(items: ArtSource[], opts: BuildOptions): BuildResu
     let center: Pt
     let w: number
     let h: number
-    if (opts.placement === 'centered') {
+    // Open lines stay centered: frame spikes would show as drawn lines.
+    if (opts.placement === 'centered' || !sh.closed) {
       const b = bboxOf(verts)
       center = { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 }
       w = b.maxX - b.minX
@@ -272,7 +315,7 @@ export function buildLevelXml(items: ArtSource[], opts: BuildOptions): BuildResu
     lines.push(
       `<sh t="4" i="f" p0="${fmt(center.x, d)}" p1="${fmt(center.y, d)}" p2="${fmt(w, d)}" p3="${fmt(h, d)}" ` +
         `p4="0" p5="f" p6="f" p7="1" p8="${sh.fill}" p9="${sh.outline}" p10="${sh.opacity}" p11="1">` +
-        `<v f="t" id="${opts.idOffset + i + 1}" n="${rel.length}" ${vAttrs}/></sh>`,
+        `<v f="${sh.closed ? 't' : 'f'}" id="${opts.idOffset + i + 1}" n="${rel.length}" ${vAttrs}/></sh>`,
     )
   })
 
@@ -291,7 +334,16 @@ export function buildLevelXml(items: ArtSource[], opts: BuildOptions): BuildResu
 
   if (shapes.length > 10000) warnings.push(`${shapes.length} art shapes is over the editor's art limit of 10,000`)
   if (W > 20000 || H > 10000) warnings.push('The drawing is bigger than the 20000 x 10000 stage. Lower the scale')
-  return { xml, shapes: shapes.length, vertices: totalVerts, maxVertices: maxVerts, bounds: { width: W, height: H }, warnings }
+  const stageTransform = { scale: s, x: opts.x - bb.minX, y: opts.y - bb.minY }
+  return {
+    xml,
+    shapes: shapes.length,
+    vertices: totalVerts,
+    maxVertices: maxVerts,
+    bounds: { width: W, height: H },
+    stageTransform,
+    warnings,
+  }
 }
 
 /** Highest <v id="…"> in an existing level, to pick a safe ID offset (port of search_xml_id.py). */

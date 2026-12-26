@@ -72,3 +72,18 @@ describe('extractSvg', () => {
     expect(() => extractSvg('<html></html>')).toThrow()
   })
 })
+
+describe('extractSvg warnings', () => {
+  it('reports embedded images even though they are removed before the walk', () => {
+    const { warnings } = extractSvg(svg('<image href="data:image/png;base64,AAAA" width="5" height="5"/><path d="M0 0H1V1Z"/>'))
+    expect(warnings).toContain('Ignored embedded images')
+  })
+
+  it('reads fill-rule and stroke style', () => {
+    const { items } = extractSvg(
+      svg('<path d="M0 0H10" fill-rule="evenodd" stroke="#f00" stroke-width="4" stroke-linecap="round" stroke-linejoin="bevel" stroke-dasharray="1 2 3"/>'),
+    )
+    expect(items[0].fillRule).toBe('evenodd')
+    expect(items[0].stroke).toMatchObject({ width: 4, cap: 'round', join: 'bevel', dashes: [1, 2, 3, 1, 2, 3] })
+  })
+})
