@@ -183,6 +183,10 @@ color-to-transparent fade).
   edges. Finding: wide drawings leave empty bands above and below beside a column. Proposed rule:
   when the drawing is wider than the space beside the column, the controls move to a band below
   (shown for Buy box only).
+- Then: the concepts with a More settings link (1, 2, 4, and 1's wide band) also show it open. The
+  rest of the settings open in place, grouped Shape / Position / Output, with "Fewer settings";
+  nothing covers the drawing. In the band, the groups open on a second line and the drawing shrinks
+  (viewer 720 -> 560 px tall).
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
