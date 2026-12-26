@@ -105,12 +105,6 @@ export function SettingsList({ options, onChange, naturalSize }: SettingsListPro
       <SettingRow label="Color step" tip={TIPS.colorStep} inactive={!usesBands}>
         <NumberInput label="Color step" value={options.gradientStep} min={2} max={MAX_COLOR_STEP} integer onChange={(gradientStep) => onChange({ gradientStep })} />
       </SettingRow>
-      <SettingRow label="Width" tip={TIPS.width}>
-        <NumberInput label="Width" value={width} min={0.1} unit="px" onChange={setWidth} />
-      </SettingRow>
-      <SettingRow label="Height" tip={TIPS.height}>
-        <NumberInput label="Height" value={height} min={0.1} unit="px" onChange={setHeight} />
-      </SettingRow>
       <SettingRow label="Placement" tip={TIPS.placement}>
         <SelectInput label="Placement" value={options.placement} options={PLACEMENT_OPTIONS} onChange={(placement) => onChange({ placement })} />
       </SettingRow>
@@ -119,6 +113,12 @@ export function SettingsList({ options, onChange, naturalSize }: SettingsListPro
       </SettingRow>
       <SettingRow label="Y" tip={TIPS.y}>
         <NumberInput label="Y" value={options.y} onChange={(y) => onChange({ y })} />
+      </SettingRow>
+      <SettingRow label="Width" tip={TIPS.width}>
+        <NumberInput label="Width" value={width} min={0.1} unit="px" onChange={setWidth} />
+      </SettingRow>
+      <SettingRow label="Height" tip={TIPS.height}>
+        <NumberInput label="Height" value={height} min={0.1} unit="px" onChange={setHeight} />
       </SettingRow>
       <SettingRow label="ID offset" tip={TIPS.idOffset}>
         <NumberInput label="ID offset" value={options.idOffset} min={0} integer readPaste={readLevelPaste} onChange={(idOffset) => onChange({ idOffset })} />
