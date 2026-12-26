@@ -10,7 +10,8 @@
  *    which change nothing (a same-direction ring inside a filled one), and
  *    leave the latter out; even-odd then gives the nonzero result. When
  *    subpaths cross each other or themselves no such choice exists, and the
- *    exact filled area is computed with Clipper instead (straight edges).
+ *    exact filled area is computed with Clipper instead and curves are fitted
+ *    back onto it, finer for thin shapes.
  * Curves stay curves except in that last case.
  */
 import { Clipper, ClipType, FillRule as ClipperFillRule, PolyTree64, type Paths64 } from '@countertype/clipper2-ts'
@@ -25,7 +26,7 @@ import type { FillRule } from './svgExtract'
 export type FillResult = {
   /** Zero or one loop. */
   loops: HwVertex[][]
-  /** True when the path had crossing subpaths and was outlined with straight edges. */
+  /** True when the path had crossing subpaths and its outline was rebuilt from the exact filled area. */
   flattened: boolean
 }
 
@@ -48,6 +49,12 @@ const NEAR = 1e-6
 const UNITS_PER_TOLERANCE = 16
 /** Relative area difference above which the rings are taken to cross. */
 const AREA_MISMATCH = 0.002
+/**
+ * The fallback's curves may be off by at most this share of the shape's
+ * thickness: a fixed tolerance visibly reshapes thin shapes (a 0.25 px error
+ * on a 1 px leaf is a quarter of its width).
+ */
+const THICKNESS_TOLERANCE = 0.05
 
 function isDegenerate(segment: Seg) {
   const zeroLength = near(segment.p0, segment.p1, NEAR)
@@ -188,6 +195,32 @@ function exactPolygons(rings: Ring[], fillRule: FillRule, tolerance: number): Po
   return polygons
 }
 
+function perimeter(points: Pt[]) {
+  let length = 0
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]
+    const b = points[(i + 1) % points.length]
+    length += Math.hypot(b.x - a.x, b.y - a.y)
+  }
+  return length
+}
+
+/** Twice the area over the perimeter: about the width of a long thin shape. */
+function thicknessOf(polygons: PolygonWithHoles[]) {
+  let area = 0
+  let length = 0
+  for (const polygon of polygons) {
+    area += Math.abs(signedArea(polygon.outer))
+    length += perimeter(polygon.outer)
+    for (const hole of polygon.holes) {
+      area -= Math.abs(signedArea(hole))
+      length += perimeter(hole)
+    }
+  }
+  if (!(length > 0)) return 0
+  return (2 * area) / length
+}
+
 
 /**
  * @param tolerance flattening tolerance in the same units as the subpaths;
@@ -216,7 +249,12 @@ export function fillShapes(subpaths: Subpath[], fillRule: FillRule, tolerance: n
   if (crosses) {
     const polygons = exactPolygons(rings, fillRule, tolerance)
     if (!polygons.length) return { loops: [], flattened: true }
-    return { loops: [cyclicVertices(joinFittedPolygons(polygons, tolerance))], flattened: true }
+    const fitTolerance = Math.min(tolerance, thicknessOf(polygons) * THICKNESS_TOLERANCE)
+    let fitted = polygons
+    // Fitting needs points FIT_OVERSAMPLE times finer than its own tolerance.
+    if (fitTolerance < tolerance) fitted = exactPolygons(rings, fillRule, fitTolerance)
+    if (!fitted.length) return { loops: [], flattened: true }
+    return { loops: [cyclicVertices(joinFittedPolygons(fitted, fitTolerance))], flattened: true }
   }
 
   const kept = rings.filter((ring) => ring.role !== 'redundant').map((ring) => ring.segs)

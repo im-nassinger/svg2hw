@@ -63,6 +63,9 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
   about 4 curves, not hundreds of points. For strokes the tolerance is also capped at 0.5% of the
   stroke's width, so thin strokes (a 24px icon's 2px lines) keep their caps and joins exact; a round
   cap then gets two curves (one curve is always about 1.8% of the radius off a half circle).
+  For the crossing-fill fallback the tolerance is capped at 5% of the shape's thickness (twice its
+  area over its perimeter); with the plain 0.25px, thin leaves about 1px wide came out visibly reshaped
+  (up to 10% of their area off, on the windmill SVG's reeds).
   Schneider's greedy split gives a first curve count; counts from half of it up are refitted with
   the split vertices moved until neighbouring curves have equal error, and handle lengths tuned for
   the smallest worst error (not least squares). The 2px lucide checkmark: worst error 0.037 → 0.008px. The fit

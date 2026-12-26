@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fillShapes } from './fillShapes'
-import type { HwVertex } from './hwVertex'
+import { flattenSubpath } from './flatten'
+import { segmentsOfLoop, type HwVertex } from './hwVertex'
 import { parsePath } from './pathParser'
 
 const fill = (d: string, rule: 'nonzero' | 'evenodd' = 'nonzero') => fillShapes(parsePath(d).subpaths, rule, 0.1)
@@ -90,5 +91,32 @@ describe('fillShapes', () => {
 
   it('a self-crossing nonzero loop (figure eight) falls back too', () => {
     expect(fill('M0 0 L10 10 L10 0 L0 10 Z').flattened).toBe(true)
+  })
+
+  it('the fallback keeps a thin shape\'s width: its fit tolerance shrinks with the thickness', () => {
+    // A reed leaf about 1 unit wide and 38 long from a real drawing; its tip crosses itself.
+    const d =
+      'M239.03 352.9C238.193 348.834 233.281 317.077 233.794 315.423L234.382 315.421L234.911 316.244' +
+      'C234.963 317.827 235.116 319.311 235.363 320.876C237.01 331.394 238.22 342.092 240.096 352.566L239.413 353.873L239.03 352.9Z'
+    const tolerance = 0.25
+    const { loops, flattened } = fillShapes(parsePath(d).subpaths, 'nonzero', tolerance)
+    expect(flattened).toBe(true)
+    const fitted = flattenSubpath({ segs: segmentsOfLoop(loops[0]), closed: true }, 0.001)
+    const source = flattenSubpath(parsePath(d).subpaths[0], 0.001)
+    const outline = source!.points
+    const distanceToSource = (point: { x: number; y: number }) => {
+      let nearest = Infinity
+      for (let i = 0; i < outline.length; i++) {
+        const a = outline[i]
+        const b = outline[(i + 1) % outline.length]
+        const dx = b.x - a.x
+        const dy = b.y - a.y
+        const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1)))
+        nearest = Math.min(nearest, Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy))
+      }
+      return nearest
+    }
+    const worst = Math.max(...fitted!.points.map(distanceToSource))
+    expect(worst).toBeLessThan(0.1)
   })
 })
