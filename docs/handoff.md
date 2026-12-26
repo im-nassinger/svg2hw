@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next session: the redesign mockups** ("The redesign mockup" below). Round 4 (5 concepts) is
+- **Next session: the redesign mockups** ("The redesign mockup" below). Round 5 (5 mixes) is
   waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
@@ -143,7 +143,7 @@ color-to-transparent fade).
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
 ## The redesign mockup (next)
-- Status: round 4 built, the user hasn't picked yet. `design/mockups/build.py` writes
+- Status: round 5 built, the user hasn't picked yet. `design/mockups/build.py` writes
   `out/index.html` (copies `woman.svg`, gitignored third-party art, as the drawing). Mockups only,
   nothing in `app/` changed yet.
 - What the user rejected, and why (keep it in mind):
@@ -158,6 +158,11 @@ color-to-transparent fade).
   popover; the result said once as a sentence; Copy the only accent; no monospace. Each board has a
   "why" note. Concepts: 1 Look, change, take; 2 One column; 3 Before and after (drag compare);
   4 Nothing until you ask (Adjust popover); 5 Settings as a sentence.
+- Round 4 feedback: liked the floating UI of 4, the before and after line of 3, the one column of 2.
+- Round 5 mixes them (all with the compare line and a floating Compare / Game / Diff switch):
+  1 Column and compare; 2 Floating column (the column as one inset sheet); 3 Quiet column with an
+  Adjust sheet holding every setting; 4 Floating everything (file chip, view switch, compact column);
+  5 Column with folded sections (Shape open, Position and Output show their values).
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
