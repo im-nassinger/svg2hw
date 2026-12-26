@@ -1,5 +1,6 @@
 import { Segmented, Toggle } from '../../controls'
 import type { ViewerMode } from '../useViewerScene'
+import { HEAT_STOPS } from '../../../lib/pixelDiff'
 import './ViewerToolbar.css'
 
 type ViewerToolbarProps = {
@@ -33,10 +34,11 @@ function formatZoom(zoom: number | null) {
   return `${percent.toPrecision(2)}%`
 }
 
+const HEAT_SCALE = `linear-gradient(to right, ${HEAT_STOPS.map(([red, green, blue]) => `rgb(${red} ${green} ${blue})`).join(', ')})`
+
 export function ViewerToolbar(props: ViewerToolbarProps) {
   const mismatchText = formatMismatch(props.mismatch)
   const zoomText = formatZoom(props.zoom)
-  const legend = props.mode === 'diff' ? 'red: only in game, blue: missing in game, amber: other color' : null
 
   return (
     <div className="viewer-toolbar">
@@ -50,7 +52,13 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
       <span className="readout">
         {zoomText} · {mismatchText}
       </span>
-      {legend && <span className="legend">{legend}</span>}
+      {props.mode === 'diff' && (
+        <span className="legend">
+          same
+          <span className="heat-scale" style={{ background: HEAT_SCALE }} />
+          very different
+        </span>
+      )}
     </div>
   )
 }

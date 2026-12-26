@@ -17,7 +17,15 @@
 
   .legend {
     flex-basis: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 12px;
     color: var(--muted);
+  }
+
+  .heat-scale {
+    width: 160px;
+    height: 8px;
   }
 }

@@ -76,13 +76,12 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
 - `levelModel.ts` reads the XML with the loader rules above.
 - `GameScene` draws each art shape with the same calls as `getFlatSprite`, on pixi.js 6.5.10 with
   antialias on (as on desktop), after `gameTriangulation.ts` installed the game's libtess fill.
-- **Views**: Game, Source (the SVG drawn by the browser in the same frame) and Diff. The Diff view marks
-  in red what only the game draws, in blue what the game is missing, and in amber pixels both draw
-  in different colors (judged apart, so a color mismatch can't hide a shape error). Colors are
-  compared in OKLab, differing past a distance of 0.02 (about what side by side looks different), so
-  small shifts in gradients count. A differing pixel counts only
-  when its 4 neighbours differ too, so antialiasing seams don't count. "x% differs" is measured over
-  the pixels either image draws on.
+- **Views**: Game, Source (the SVG drawn by the browser in the same frame) and Diff. The Diff view is a
+  heatmap of every pixel's color difference in OKLab: black where the renders match, then purple,
+  red, yellow, white (white at a distance of 0.15). Each pixel shows the smallest difference of itself
+  and its 4 neighbours, so antialiasing lines up to 2px wide along edges drop out and areas stay.
+  "x% differs" judges shape and color apart (a pixel inked in only one image, or inked in both with
+  colors more than 0.02 apart, with the same 4-neighbour rule), over the pixels either image draws on.
 - **Handles**: what vertex edit mode (double click) shows: the path as a hairline (`drawEditMode`), so
   bridges and Shared frame spikes show, plus the editor's markers at screen size. Each vertex is a 5x5 half-black square; each non-zero
   handle is a hairline arm with a half-white circle (radius 3). The editor shows them only for the

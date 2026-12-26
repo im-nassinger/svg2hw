@@ -1,20 +1,23 @@
 /**
  * Compares the game render with the source render.
  *
- * Shape and color are judged apart, so a color difference over the whole
- * drawing can't hide a shape error:
- *  - a pixel inked in only one image is a shape difference (red: only in game,
- *    blue: missing in game);
- *  - a pixel inked in both but in different colors is a color difference
- *    (amber). Colors are compared in OKLab, where equal distances look
- *    equally different, so a small shift in a dark or saturated area that the
- *    eye clearly sees still counts.
+ * The image is a heatmap of every pixel's color difference, nothing hidden:
+ * black where the two renders match, then purple, red, yellow and white as
+ * they differ more (white at HEAT_FULL). Colors are compared in OKLab, where
+ * equal distances look equally different. Antialiased edges differ a little
+ * between Pixi and the browser's SVG renderer, which would draw every outline
+ * as a thin line, so each pixel shows the smallest difference of itself and
+ * its four neighbours: lines up to 2px wide drop out and areas stay.
+ *
+ * The mismatch ratio judges shape and color apart, so a color difference over
+ * the whole drawing can't hide a shape error:
+ *  - a pixel inked in only one image is a shape difference;
+ *  - a pixel inked in both whose colors are more than COLOR_THRESHOLD apart is
+ *    a color difference.
  * "Inked" means off the backdrop by more than INK_THRESHOLD in some channel.
- * Edges are antialiased differently by Pixi and by the browser's SVG
- * renderer, which gives thin lines of differing pixels along every edge; a
- * differing pixel only counts when its four neighbours differ the same way,
- * which removes lines up to 2px wide and keeps real areas. The ratio is
- * taken over the pixels either image draws on.
+ * A differing pixel only counts when its four neighbours differ the same way,
+ * which leaves out the antialiasing lines up to 2px wide and keeps real areas.
+ * The ratio is taken over the pixels either image draws on.
  */
 
 export type DiffResult = {
@@ -26,15 +29,39 @@ export type DiffResult = {
 const INK_THRESHOLD = 24
 /** OKLab distance two colors side by side start to look different at. */
 const COLOR_THRESHOLD = 0.02
+/** OKLab distance drawn white in the heatmap. */
+const HEAT_FULL = 0.15
+/** The heatmap's colors from no difference to HEAT_FULL, evenly spaced. */
+export const HEAT_STOPS: [number, number, number][] = [
+  [0, 0, 0],
+  [90, 20, 120],
+  [220, 40, 40],
+  [250, 200, 40],
+  [255, 255, 255],
+]
+const HEAT_LEVELS = 256
 const SAME = 0
 const ONLY_GAME = 1
 const ONLY_SOURCE = 2
 const OTHER_COLOR = 3
-const COLORS: Record<number, number[]> = {
-  [ONLY_GAME]: [230, 40, 60],
-  [ONLY_SOURCE]: [40, 110, 240],
-  [OTHER_COLOR]: [245, 170, 20],
+
+function heatTable() {
+  const table = new Uint8Array(HEAT_LEVELS * 3)
+  const spans = HEAT_STOPS.length - 1
+  for (let level = 0; level < HEAT_LEVELS; level++) {
+    const position = (level / (HEAT_LEVELS - 1)) * spans
+    const index = Math.min(Math.floor(position), spans - 1)
+    const amount = position - index
+    for (let channel = 0; channel < 3; channel++) {
+      const from = HEAT_STOPS[index][channel]
+      const to = HEAT_STOPS[index + 1][channel]
+      table[level * 3 + channel] = Math.round(from + (to - from) * amount)
+    }
+  }
+  return table
 }
+
+const HEAT = heatTable()
 
 function channelDistance(a: ArrayLike<number>, aIndex: number, b: ArrayLike<number>, bIndex: number) {
   const red = Math.abs(a[aIndex] - b[bIndex])
@@ -73,6 +100,7 @@ function colorDistance(a: ArrayLike<number>, aIndex: number, b: ArrayLike<number
 
 function classifyPixels(game: ImageData, source: ImageData, background: number[], width: number, height: number) {
   const kinds = new Uint8Array(width * height)
+  const distances = new Float32Array(width * height)
   let covered = 0
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -82,14 +110,27 @@ function classifyPixels(game: ImageData, source: ImageData, background: number[]
       const sourceInked = channelDistance(source.data, sourceIndex, background, 0) > INK_THRESHOLD
       if (gameInked || sourceInked) covered++
 
+      const distance = colorDistance(game.data, gameIndex, source.data, sourceIndex)
       let kind = SAME
       if (gameInked && !sourceInked) kind = ONLY_GAME
       else if (sourceInked && !gameInked) kind = ONLY_SOURCE
-      else if (colorDistance(game.data, gameIndex, source.data, sourceIndex) > COLOR_THRESHOLD) kind = OTHER_COLOR
+      else if (distance > COLOR_THRESHOLD) kind = OTHER_COLOR
       kinds[y * width + x] = kind
+      distances[y * width + x] = distance
     }
   }
-  return { kinds, covered }
+  return { kinds, distances, covered }
+}
+
+/** The smallest difference of the pixel and its four neighbours: drops antialiasing lines up to 2px wide. */
+function edgeFiltered(distances: Float32Array, width: number, height: number, x: number, y: number) {
+  const pixel = y * width + x
+  let smallest = distances[pixel]
+  if (x > 0) smallest = Math.min(smallest, distances[pixel - 1])
+  if (x < width - 1) smallest = Math.min(smallest, distances[pixel + 1])
+  if (y > 0) smallest = Math.min(smallest, distances[pixel - width])
+  if (y < height - 1) smallest = Math.min(smallest, distances[pixel + width])
+  return smallest
 }
 
 function isSolid(kinds: Uint8Array, width: number, height: number, x: number, y: number) {
@@ -99,37 +140,26 @@ function isSolid(kinds: Uint8Array, width: number, height: number, x: number, y:
   return kinds[index - 1] === kind && kinds[index + 1] === kind && kinds[index - width] === kind && kinds[index + width] === kind
 }
 
-function paint(out: Uint8ClampedArray, index: number, color: number[]) {
-  out[index] = color[0]
-  out[index + 1] = color[1]
-  out[index + 2] = color[2]
-  out[index + 3] = 255
-}
-
 export function diffImages(game: ImageData, source: ImageData, background: [number, number, number]): DiffResult {
   const width = Math.min(game.width, source.width)
   const height = Math.min(game.height, source.height)
-  const { kinds, covered } = classifyPixels(game, source, background, width, height)
+  const { kinds, distances, covered } = classifyPixels(game, source, background, width, height)
   const output = new ImageData(width, height)
   const out = output.data
   let different = 0
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const kind = kinds[y * width + x]
-      const outIndex = (y * width + x) * 4
-      if (kind !== SAME && isSolid(kinds, width, height, x, y)) {
-        different++
-        paint(out, outIndex, COLORS[kind])
-        continue
-      }
+      const pixel = y * width + x
+      if (kinds[pixel] !== SAME && isSolid(kinds, width, height, x, y)) different++
 
-      // Everything else: a faded grey copy of the game render; edge noise slightly darker.
-      const gameIndex = (y * game.width + x) * 4
-      const luminance = 0.3 * game.data[gameIndex] + 0.59 * game.data[gameIndex + 1] + 0.11 * game.data[gameIndex + 2]
-      const fade = kind !== SAME ? 0.55 : 0.3
-      const grey = 255 - (255 - luminance) * fade
-      paint(out, outIndex, [grey, grey, grey])
+      const distance = edgeFiltered(distances, width, height, x, y)
+      const level = Math.min(HEAT_LEVELS - 1, Math.round((distance / HEAT_FULL) * (HEAT_LEVELS - 1)))
+      const outIndex = pixel * 4
+      out[outIndex] = HEAT[level * 3]
+      out[outIndex + 1] = HEAT[level * 3 + 1]
+      out[outIndex + 2] = HEAT[level * 3 + 2]
+      out[outIndex + 3] = 255
     }
   }
 
