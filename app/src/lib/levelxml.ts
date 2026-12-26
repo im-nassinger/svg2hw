@@ -16,6 +16,8 @@ import { effectiveStrokeWidth, outlineStroke } from './strokeOutline'
 import type { ArtSource } from './svgExtract'
 
 export type Placement = 'centered' | 'shared'
+/** A stroke outline is never off by more than this fraction of the stroke's width. */
+const STROKE_WIDTH_TOLERANCE = 0.02
 /**
  * ignore: drop strokes.
  * thin: the game's own 1px outline (p9); stroke-only paths become open lines (f="f").
@@ -212,10 +214,14 @@ export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes:
     }
 
     // One shape per stroke: its pieces never overlap, so even-odd fills them right.
-    const polygons = outlineStroke(stroke, tolerance, options.scale)
+    // Thin strokes need a finer fit than the precision setting, or their
+    // caps and joins visibly change shape when zoomed in.
+    const widthOnStage = effectiveStrokeWidth(stroke) * options.scale
+    const strokeTolerance = Math.min(tolerance, widthOnStage * STROKE_WIDTH_TOLERANCE)
+    const polygons = outlineStroke(stroke, strokeTolerance, options.scale)
     if (!polygons.length) continue
     push({
-      vertices: cyclicVertices(joinFittedPolygons(polygons, tolerance / options.scale)),
+      vertices: cyclicVertices(joinFittedPolygons(polygons, strokeTolerance / options.scale)),
       fill: colorOf(stroke.paint),
       outline: -1,
       opacity: strokeOpacity,

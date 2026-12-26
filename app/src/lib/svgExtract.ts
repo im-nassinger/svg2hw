@@ -267,6 +267,9 @@ export function extractSvg(svgText: string, options: ExtractOptions = {}): Extra
     Object.assign(host.style, {
       position: 'fixed', left: '-100000px', top: '0', width: '10px', height: '10px',
       overflow: 'hidden', pointerEvents: 'none',
+      // An SVG opened on its own inherits black, not this page's text color
+      // (currentColor would otherwise pick up the app's ink).
+      color: '#000',
     })
     const shadow = host.attachShadow({ mode: 'closed' })
     liveRoot = document.importNode(root, true) as Element

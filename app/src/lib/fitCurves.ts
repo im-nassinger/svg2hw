@@ -20,6 +20,8 @@ const MAX_REPARAMETERIZE = 6
 /** An edge this many times longer than both neighbours, and not tiny, is a straight line of the outline. */
 const LONG_EDGE_RATIO = 3
 const LONG_EDGE_TOLERANCES = 8
+/** Largest gap between the points a fit is checked at, in tolerances. */
+const DENSIFY_TOLERANCES = 2
 
 const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y
 const length = (a: Pt) => Math.hypot(a.x, a.y)
@@ -161,6 +163,28 @@ function fitRun(points: Pt[], startTangent: Pt, endTangent: Pt, tolerance: numbe
   fitRun(points.slice(split), scale(centerTangent, -1), endTangent, tolerance, out)
 }
 
+/**
+ * The fit is only checked at the points, so a long edge with no points along
+ * it lets the curve bow out unseen. Adding points every few tolerances along
+ * every edge closes that gap. A run that is a single edge stays a line.
+ */
+function densify(run: Pt[], tolerance: number) {
+  if (run.length <= 2) return run
+  const step = tolerance * DENSIFY_TOLERANCES
+  const dense: Pt[] = [run[0]]
+  for (let i = 1; i < run.length; i++) {
+    const from = run[i - 1]
+    const to = run[i]
+    const pieces = Math.ceil(length(sub(to, from)) / step)
+    for (let piece = 1; piece < pieces; piece++) {
+      const t = piece / pieces
+      dense.push({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t })
+    }
+    dense.push(to)
+  }
+  return dense
+}
+
 function withoutDuplicates(points: Pt[], minimumGap: number) {
   const kept: Pt[] = []
   for (const point of points) {
@@ -197,6 +221,17 @@ function asSegment(cubic: Cubic, tolerance: number): Seg {
   return { p0, p1, c1, c2 }
 }
 
+/** A point between two lines that don't run the same way is a corner, not a smooth break. */
+function setSmoothTangent(tangentAt: Map<number, Pt | null>, index: number, direction: Pt) {
+  const existing = tangentAt.get(index)
+  if (existing === null) return
+  if (existing && dot(existing, direction) < Math.cos(CORNER_ANGLE / 4)) {
+    tangentAt.set(index, null)
+    return
+  }
+  tangentAt.set(index, direction)
+}
+
 /** Closed polygon -> a closed ring of segments that stays within `tolerance` of it. */
 export function fitClosedRing(polygon: Pt[], tolerance: number): Seg[] {
   const points = withoutDuplicates(polygon, tolerance * 1e-3)
@@ -218,8 +253,8 @@ export function fitClosedRing(polygon: Pt[], tolerance: number): Seg[] {
     if (own < tolerance * LONG_EDGE_TOLERANCES || own < neighbours * LONG_EDGE_RATIO) continue
     const direction = normalize(sub(points[(i + 1) % count], points[i]))
     const end = (i + 1) % count
-    if (tangentAt.get(i) !== null) tangentAt.set(i, direction)
-    if (tangentAt.get(end) !== null) tangentAt.set(end, direction)
+    setSmoothTangent(tangentAt, i, direction)
+    setSmoothTangent(tangentAt, end, direction)
   }
   const breaks = [...tangentAt.keys()].sort((a, b) => a - b)
 
@@ -228,7 +263,7 @@ export function fitClosedRing(polygon: Pt[], tolerance: number): Seg[] {
     // A smooth loop: start anywhere, with the tangent through the neighbours.
     const loop = [...points, points[0]]
     const tangent = normalize(sub(points[1], points[count - 1]))
-    fitRun(loop, tangent, scale(tangent, -1), tolerance, cubics)
+    fitRun(densify(loop, tolerance), tangent, scale(tangent, -1), tolerance, cubics)
   } else {
     for (let b = 0; b < breaks.length; b++) {
       const from = breaks[b]
@@ -240,11 +275,17 @@ export function fitClosedRing(polygon: Pt[], tolerance: number): Seg[] {
         if (run.length > 1 && index === to) break
         index = (index + 1) % count
       }
+      // A run of one edge is an edge of the polygon: a line.
+      if (run.length === 2) {
+        const third = scale(sub(run[1], run[0]), 1 / 3)
+        cubics.push([run[0], add(run[0], third), sub(run[1], third), run[1]])
+        continue
+      }
       const smoothStart = tangentAt.get(from)
       const smoothEnd = tangentAt.get(to)
       const startTangent = smoothStart ?? normalize(sub(run[1], run[0]))
       const endTangent = smoothEnd ? scale(smoothEnd, -1) : normalize(sub(run[run.length - 2], run[run.length - 1]))
-      fitRun(run, startTangent, endTangent, tolerance, cubics)
+      fitRun(densify(run, tolerance), startTangent, endTangent, tolerance, cubics)
     }
   }
   return cubics.map((cubic) => asSegment(cubic, tolerance))

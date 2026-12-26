@@ -63,3 +63,25 @@ describe('stroke outlines are curves, not polygons', () => {
     expect(count).toBeLessThan(24)
   })
 })
+
+describe('thin strokes keep their exact shape', () => {
+  it('a 2px checkmark (lucide clipboard-check) is filled right up to its edge, not past it', async () => {
+    const isFilled = await filled(
+      '<path d="m9 14 2 2 4-4" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+    )
+    const normal = { x: Math.SQRT1_2, y: Math.SQRT1_2 }
+    // Along the long arm, from (11,16) to (15,12), on both sides of it.
+    for (const t of [0.2, 0.5, 0.8]) {
+      const center = { x: 11 + 4 * t, y: 16 - 4 * t }
+      for (const side of [1, -1]) {
+        const inside = { x: center.x + normal.x * 0.93 * side, y: center.y + normal.y * 0.93 * side }
+        const outside = { x: center.x + normal.x * 1.07 * side, y: center.y + normal.y * 1.07 * side }
+        expect(isFilled(inside.x, inside.y)).toBe(true)
+        expect(isFilled(outside.x, outside.y)).toBe(false)
+      }
+    }
+    // The round cap at (15,12).
+    expect(isFilled(15 + 0.66, 12 - 0.66)).toBe(true)
+    expect(isFilled(15 + 0.76, 12 - 0.76)).toBe(false)
+  })
+})

@@ -60,7 +60,9 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
 - Clipper output (stroke outlines, that fallback) is a polygon. It is computed 8 times finer than the
   stroke precision, then `fitCurves.ts` fits Bezier curves back onto it within the precision, keeping
   corners sharp and straight sides as lines. So curves stay curves: a stroked circle is two rings of
-  about 4 curves, not hundreds of points.
+  about 4 curves, not hundreds of points. For strokes the tolerance is also capped at 2% of the
+  stroke's width, so thin strokes (a 24px icon's 2px lines) keep their caps and joins exact. The fit
+  is checked at points every 2 tolerances along every edge, so a curve can't bow out between them.
 - Tests: `gameFill.test.ts` checks fills with Pixi's flattening and the same libtess build, no GPU.
 
 ## The preview (`app/src/lib/GameScene.ts`, `components/LevelViewer`)
@@ -68,7 +70,8 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
 - `GameScene` draws each art shape with the same calls as `getFlatSprite`, on pixi.js 6.5.10 with
   antialias on (as on desktop), after `gameTriangulation.ts` installed the game's libtess fill.
 - **Views**: Game, Source (the SVG drawn by the browser in the same frame) and Diff. The Diff view marks
-  in red what only the game draws and in blue what the game is missing. A differing pixel counts only
+  in red what only the game draws, in blue what the game is missing, and in amber pixels both draw
+  in different colors (judged apart, so a color mismatch can't hide a shape error). A differing pixel counts only
   when its 4 neighbours differ too, so antialiasing seams don't count. "x% differs" is measured over
   the pixels either image draws on.
 - **Handles**: what vertex edit mode (double click) shows: the path as a hairline (`drawEditMode`), so

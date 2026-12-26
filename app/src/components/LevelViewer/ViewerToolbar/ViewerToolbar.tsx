@@ -36,7 +36,7 @@ function formatZoom(zoom: number | null) {
 export function ViewerToolbar(props: ViewerToolbarProps) {
   const mismatchText = formatMismatch(props.mismatch)
   const zoomText = formatZoom(props.zoom)
-  const legend = props.mode === 'diff' ? 'red: only in game, blue: missing in game' : null
+  const legend = props.mode === 'diff' ? 'red: only in game, blue: missing in game, amber: other color' : null
 
   return (
     <div className="viewer-toolbar">
