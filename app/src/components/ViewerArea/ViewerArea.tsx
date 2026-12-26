@@ -4,14 +4,27 @@ import { LevelViewer } from '../LevelViewer'
 import './ViewerArea.css'
 
 type ViewerAreaProps = {
-  file: LoadedFile
+  /** null before a file is loaded: the area asks for one. */
+  file: LoadedFile | null
   result: BuildResult | null
   converting: boolean
   error: string | null
 }
 
-/** The drawing, or what stands in for it: an error, or the first conversion still running. */
+/** The drawing, or what stands in for it: a request for a file, an error, or the first conversion running. */
 export function ViewerArea({ file, result, converting, error }: ViewerAreaProps) {
+  if (!file) {
+    return (
+      <section className="viewer-area">
+        <p className="drop-ask">
+          Drop an SVG
+          <br />
+          here
+        </p>
+      </section>
+    )
+  }
+
   if (error) {
     return (
       <section className="viewer-area">

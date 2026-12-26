@@ -1,11 +1,14 @@
 import type { BuildOptions } from '../../lib/levelxml'
 import { CopyBar } from './CopyBar'
+import { FileActions } from './FileActions'
 import { SettingsList, type DrawingSize } from './SettingsList'
 import './SettingsPanel.css'
 
 type SettingsPanelProps = {
-  fileName: string
+  /** null before a file is loaded: the settings show faint and Copy's place asks for a file. */
+  fileName: string | null
   onOpenFile: () => void
+  onExample: () => void
   options: BuildOptions
   onChange: (changes: Partial<BuildOptions>) => void
   naturalSize: DrawingSize | null
@@ -14,7 +17,24 @@ type SettingsPanelProps = {
 }
 
 /** The column beside the drawing: which file, every setting, and Copy. */
-export function SettingsPanel({ fileName, onOpenFile, options, onChange, naturalSize, xml, warnings }: SettingsPanelProps) {
+export function SettingsPanel(props: SettingsPanelProps) {
+  const { fileName, onOpenFile, onExample, options, onChange, naturalSize, xml, warnings } = props
+
+  if (fileName === null) {
+    return (
+      <aside className="settings-panel">
+        <span className="wordmark">svg2hw</span>
+        <div className="content">
+          <span className="file-name none">No file yet</span>
+          <div className="idle" inert>
+            <SettingsList options={options} onChange={onChange} naturalSize={naturalSize} />
+          </div>
+          <FileActions onChooseFile={onOpenFile} onExample={onExample} />
+        </div>
+      </aside>
+    )
+  }
+
   return (
     <aside className="settings-panel">
       <span className="wordmark">svg2hw</span>

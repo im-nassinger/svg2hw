@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { DropHint } from './components/DropHint'
-import { FirstScreen } from './components/FirstScreen'
 import { SettingsPanel } from './components/SettingsPanel'
 import { ViewerArea } from './components/ViewerArea'
 import { useConversion } from './conversion/useConversion'
@@ -41,17 +40,6 @@ export function App() {
   const openFile = () => pickSvgFile(setFile)
   const openExample = () => setFile({ name: 'example.svg', text: EXAMPLE_SVG })
 
-  const dropHint = dragging && <DropHint />
-
-  if (!file) {
-    return (
-      <>
-        <FirstScreen onChooseFile={openFile} onExample={openExample} />
-        {dropHint}
-      </>
-    )
-  }
-
   // The result's own scale, not the latest option, so the size matches the numbers it came with.
   let naturalSize = null
   if (result) {
@@ -66,15 +54,16 @@ export function App() {
     <div className="app">
       <ViewerArea file={file} result={result} converting={conversion.converting} error={error} />
       <SettingsPanel
-        fileName={file.name}
+        fileName={file?.name ?? null}
         onOpenFile={openFile}
+        onExample={openExample}
         options={options}
         onChange={changeOptions}
         naturalSize={naturalSize}
         xml={result?.xml ?? null}
         warnings={warnings}
       />
-      {dropHint}
+      {dragging && <DropHint />}
     </div>
   )
 }

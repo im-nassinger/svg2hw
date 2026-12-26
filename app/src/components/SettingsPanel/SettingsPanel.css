@@ -34,8 +34,21 @@
     white-space: nowrap;
   }
 
-  .file-name:hover {
+  button.file-name:hover {
     color: var(--mute);
+  }
+
+  .file-name.none {
+    color: var(--faint);
+  }
+
+  .idle {
+    opacity: 0.28;
+  }
+
+  .copy-bar,
+  .file-actions {
+    margin-top: 32px;
   }
 
   .warnings {
@@ -48,9 +61,5 @@
     font-size: 13px;
     line-height: 1.45;
     color: var(--warn);
-  }
-
-  .copy-bar {
-    margin-top: 32px;
   }
 }
