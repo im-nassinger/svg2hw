@@ -1,9 +1,10 @@
-import { highestArtId, type BuildOptions, type Placement, type StrokeMode } from '../../../lib/levelxml'
-import { GradientChoice } from '../GradientChoice'
+import { highestArtId, type BuildOptions, type GradientMode, type Placement, type StrokeMode } from '../../../lib/levelxml'
+import { GradientPreview } from '../GradientPreview'
 import { NumberInput } from '../NumberInput'
 import { OnOffInput } from '../OnOffInput'
 import { SelectInput, type SelectOption } from '../SelectInput'
 import { SettingRow } from '../SettingRow'
+import { StrokePreview } from '../StrokePreview'
 import './SettingsList.css'
 
 export type DrawingSize = {
@@ -19,9 +20,14 @@ type SettingsListProps = {
 }
 
 const STROKE_OPTIONS: SelectOption<StrokeMode>[] = [
-  { value: 'shape', label: 'Full width' },
-  { value: 'thin', label: '1 px line' },
-  { value: 'ignore', label: 'None' },
+  { value: 'shape', label: 'Full width', preview: <StrokePreview mode="shape" /> },
+  { value: 'thin', label: '1 px line', preview: <StrokePreview mode="thin" /> },
+  { value: 'ignore', label: 'None', preview: <StrokePreview mode="ignore" /> },
+]
+
+const GRADIENT_OPTIONS: SelectOption<GradientMode>[] = [
+  { value: 'bands', label: 'Bands', preview: <GradientPreview mode="bands" /> },
+  { value: 'average', label: 'One color', preview: <GradientPreview mode="average" /> },
 ]
 
 const PLACEMENT_OPTIONS: SelectOption<Placement>[] = [
@@ -94,7 +100,7 @@ export function SettingsList({ options, onChange, naturalSize }: SettingsListPro
         <NumberInput label="Stroke precision" value={options.strokeTolerance} min={0.01} unit="px" onChange={(strokeTolerance) => onChange({ strokeTolerance })} />
       </SettingRow>
       <SettingRow label="Gradients" tip={TIPS.gradients}>
-        <GradientChoice value={options.gradients} onChange={(gradients) => onChange({ gradients })} />
+        <SelectInput label="Gradients" value={options.gradients} options={GRADIENT_OPTIONS} onChange={(gradients) => onChange({ gradients })} />
       </SettingRow>
       <SettingRow label="Color step" tip={TIPS.colorStep} inactive={!usesBands}>
         <NumberInput label="Color step" value={options.gradientStep} min={2} max={MAX_COLOR_STEP} integer onChange={(gradientStep) => onChange({ gradientStep })} />

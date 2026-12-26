@@ -9,6 +9,10 @@
   column's corner (`73f6364`: `<img className="logo">`, 36 px, top 36 left 56, file
   `app/src/components/SettingsPanel/svg2hw-logo.svg`). The user picked "logo alone, about the text's
   height" from `scripts/headless/corner.ts` (real-app screenshots, cropped to the column top).
+- **Custom selects** (done): `SelectInput` is a button plus a popup listbox (`SelectInputOption`,
+  arrows, Home, End, Enter, Escape, outside click), no native `<select>` left. Options may carry a
+  `preview`: Strokes shows `StrokePreview` (thick, thin or no outline), Gradients (now a select:
+  Bands, One color) shows `GradientPreview`. A row's tip hides while its list is open.
 - **Next**: ask whether to make `app/public/og.png` (social preview, 1200 by 630) with the logo; then
   smoother blending between gradient bands (section below).
 - Mockup lesson: show only the part being decided, at real size, a "Now" card first, and options
@@ -76,7 +80,7 @@
   color are the page background.
 - `SettingsPanel`: wordmark, file name (button, opens another SVG), `SettingsList`, warnings,
   `CopyBar` ("Copy LevelXML" and a download icon). Rows: Strokes (select), Stroke precision,
-  Gradients (two icons), Color step, Width, Height, Placement (select), X, Y, ID offset, Group, Merge
+  Gradients (select), Color step, Width, Height, Placement (select), X, Y, ID offset, Group, Merge
   colors, Decimals. Each row shows a tooltip on hover or focus (`SettingRow`, left of the column).
 - Width and Height replace Scale: linked, `scale = width / naturalWidth`, natural size =
   `result.bounds / result.stageTransform.scale`. `BuildOptions.scale` is unchanged underneath.

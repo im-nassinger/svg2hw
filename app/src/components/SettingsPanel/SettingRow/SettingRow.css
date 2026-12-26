@@ -55,6 +55,13 @@
       transform 0.15s ease 0.35s,
       visibility 0s linear 0.35s;
   }
+
+  /* An open list of choices is the help: the tip would only cover the drawing beside it. */
+  &:has([aria-expanded='true']) .tip {
+    opacity: 0;
+    visibility: hidden;
+    transition: none;
+  }
 }
 
 @media (max-width: 900px) {
