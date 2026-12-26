@@ -53,7 +53,11 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
   - `fill-rule="evenodd"`: every subpath goes in as drawn.
   - nonzero: rings that change nothing (a same-direction ring inside a filled one) are left out, so
     even-odd gives the nonzero result. If subpaths cross, no such choice exists: the exact filled area
-    is computed with Clipper, and a warning is shown.
+    is computed with Clipper, and a warning is shown. The test is exact: the kept rings filled
+    even-odd are compared with Clipper against the source's nonzero fill (area of their XOR). An
+    older total-area test missed small folds, such as a font outline doubling back over itself for a
+    few pixels (the logo's S and V), which the game left as hollow slivers. A figure-eight fills the
+    same either way, so it is kept as is.
 - `bridgeHoles.ts` joins the rings with bridges going straight left from each ring's leftmost point to
   the first edge hit, so a bridge never crosses another ring. That only matters with an outline
   (`p9`), where bridges are drawn. Curves are split exactly where a bridge lands.

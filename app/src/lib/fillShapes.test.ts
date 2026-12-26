@@ -17,6 +17,14 @@ function loopArea(loop: HwVertex[]) {
 }
 
 describe('fillShapes', () => {
+  it('a small fold of the outline over its own body is rebuilt, or the game would leave it hollow', () => {
+    // The bottom edge loops once around a 10 by 10 square inside the shape, the same way round
+    // as the outline: nonzero fills it twice, even-odd not at all. It is only 0.01% of the area.
+    const { loops, flattened } = fill('M0 0 H1000 V1000 H600 H500 V990 H600 V1000 H0 Z')
+    expect(flattened).toBe(true)
+    expect(Math.abs(loopArea(loops[0]))).toBeCloseTo(1000000, -1)
+  })
+
   it('closed square: one vertex per corner', () => {
     const { loops } = fill('M0 0 H10 V10 H0 Z')
     expect(loops).toHaveLength(1)
@@ -94,12 +102,21 @@ describe('fillShapes', () => {
   })
 
   it('the fallback keeps a thin shape\'s width: its fit tolerance shrinks with the thickness', () => {
-    // A reed leaf about 1 unit wide and 38 long from a real drawing; its tip crosses itself.
+    // A reed leaf about 1 unit wide and 38 long from a real drawing, drawn twice 0.02 apart: the
+    // copies overlap, which even-odd would leave hollow, so the outline is rebuilt.
     const d =
       'M239.03 352.9C238.193 348.834 233.281 317.077 233.794 315.423L234.382 315.421L234.911 316.244' +
       'C234.963 317.827 235.116 319.311 235.363 320.876C237.01 331.394 238.22 342.092 240.096 352.566L239.413 353.873L239.03 352.9Z'
+    const leaf = parsePath(d).subpaths[0]
+    const shift = (point: { x: number; y: number }) => ({ x: point.x + 0.02, y: point.y })
+    const shiftedSegments = leaf.segs.map((segment) => ({
+      p0: shift(segment.p0),
+      p1: shift(segment.p1),
+      ...(segment.c1 && segment.c2 ? { c1: shift(segment.c1), c2: shift(segment.c2) } : {}),
+    }))
+    const shiftedLeaf = { ...leaf, segs: shiftedSegments }
     const tolerance = 0.25
-    const { loops, flattened } = fillShapes(parsePath(d).subpaths, 'nonzero', tolerance)
+    const { loops, flattened } = fillShapes([leaf, shiftedLeaf], 'nonzero', tolerance)
     expect(flattened).toBe(true)
     const fitted = flattenSubpath({ segs: segmentsOfLoop(loops[0]), closed: true }, 0.001)
     const source = flattenSubpath(parsePath(d).subpaths[0], 0.001)

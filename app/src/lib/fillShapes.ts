@@ -47,8 +47,6 @@ type Ring = {
 
 const NEAR = 1e-6
 const UNITS_PER_TOLERANCE = 16
-/** Relative area difference above which the rings are taken to cross. */
-const AREA_MISMATCH = 0.002
 /**
  * The fallback's curves may be off by at most this share of the shape's
  * thickness: a fixed tolerance visibly reshapes thin shapes (a 0.25 px error
@@ -158,25 +156,24 @@ function classify(rings: Ring[], fillRule: FillRule) {
   }
 }
 
-function expectedArea(rings: Ring[]) {
-  let total = 0
-  for (const ring of rings) {
-    if (ring.role === 'outer') total += Math.abs(ring.area)
-    if (ring.role === 'hole') total -= Math.abs(ring.area)
-  }
-  return total
-}
-
 function clipperFill(rings: Ring[], fillRule: FillRule, unitsPerUnit: number) {
   const paths: Paths64 = rings.map((ring) => toClipperPath(ring.points, unitsPerUnit))
   const rule = fillRule === 'evenodd' ? ClipperFillRule.EvenOdd : ClipperFillRule.NonZero
   return { paths, rule }
 }
 
-function exactArea(rings: Ring[], fillRule: FillRule, unitsPerUnit: number) {
-  const { paths, rule } = clipperFill(rings, fillRule, unitsPerUnit)
-  const union = Clipper.union(paths, [], rule)
-  return Math.abs(Clipper.areaPaths(union)) / (unitsPerUnit * unitsPerUnit)
+/**
+ * The area the game would fill differently from the source: the kept rings filled even-odd (as
+ * the game does) against all rings filled by the path's own rule. Comparing total areas instead
+ * misses small folds, such as a font outline that doubles back over itself for a few pixels.
+ */
+function mismatchArea(rings: Ring[], kept: Ring[], fillRule: FillRule, unitsPerUnit: number) {
+  const source = clipperFill(rings, fillRule, unitsPerUnit)
+  const game = clipperFill(kept, 'evenodd', unitsPerUnit)
+  const sourceArea = Clipper.union(source.paths, [], source.rule)
+  const gameArea = Clipper.union(game.paths, [], game.rule)
+  const difference = Clipper.xor(sourceArea, gameArea, ClipperFillRule.NonZero)
+  return Math.abs(Clipper.areaPaths(difference)) / (unitsPerUnit * unitsPerUnit)
 }
 
 /** The exact filled area, flattened FIT_OVERSAMPLE times finer than `tolerance` so curves can be fitted back. */
@@ -241,10 +238,9 @@ export function fillShapes(subpaths: Subpath[], fillRule: FillRule, tolerance: n
 
   classify(rings, fillRule)
   const unitsPerUnit = UNITS_PER_TOLERANCE / tolerance
-  const structured = expectedArea(rings)
-  const exact = exactArea(rings, fillRule, unitsPerUnit)
-  const mismatch = Math.abs(structured - exact)
-  const crosses = mismatch > AREA_MISMATCH * Math.max(exact, structured) + tolerance * tolerance * rings.length
+  const kept = rings.filter((ring) => ring.role !== 'redundant')
+  const mismatch = mismatchArea(rings, kept, fillRule, unitsPerUnit)
+  const crosses = mismatch > tolerance * tolerance * rings.length
 
   if (crosses) {
     const polygons = exactPolygons(rings, fillRule, tolerance)
@@ -257,6 +253,6 @@ export function fillShapes(subpaths: Subpath[], fillRule: FillRule, tolerance: n
     return { loops: [cyclicVertices(joinFittedPolygons(fitted, fitTolerance))], flattened: true }
   }
 
-  const kept = rings.filter((ring) => ring.role !== 'redundant').map((ring) => ring.segs)
-  return { loops: [cyclicVertices(joinRings(kept))], flattened: false }
+  const keptSegments = kept.map((ring) => ring.segs)
+  return { loops: [cyclicVertices(joinRings(keptSegments))], flattened: false }
 }
