@@ -1,30 +1,24 @@
-"""Writes out/index.html: round 18 of the svg2hw redesign, the logo: ideas inside the stacked capitals.
+"""Writes out/index.html: round 19 of the svg2hw redesign, the logo: bold, solid, readable small.
 
-Round 17 feedback (31 versions of "SVG" over "2HW"): most look good but none impresses; be more
-creative. The font they liked most: 14, Martian Mono expanded (SemiExpanded ExtraBold).
-Rounds 15 to 17 only changed fonts, colors and tiles. This round keeps the stacked Martian Mono
-capitals and puts an idea into them:
-- Vector in, shapes out: the letters' real outlines (glyphs.json) drawn as a vector path with
-  anchor points for SVG, cut into straight edges for 2HW.
-- Happy Wheels: the block as a cart on wheels, rolling downhill, crashing.
-- Editor: a selection box, the editor's grid, the gradient bands, the compare line.
+Round 18 feedback: mostly trash. A logo must not have small details, it has to look good small:
+no dotted backgrounds, no putting the name in a car with wheels, no unfilled letters with thin
+outlines. Don't do just anything and call it creative.
+Earlier: the stacked capitals "SVG" over "2HW" are the direction; the font liked most is Martian
+Mono expanded (SemiExpanded ExtraBold).
 
-glyphs.json comes from a fontTools script (not in the repo) run on Martian Mono SemiExpanded
-ExtraBold (OFL): smooth outline, anchors, handles, and the outline simplified to straight edges
-("coarse" within 55 font units, "medium" within 28; "markers" within 80, the key points shown as anchors).
+This round, every logo is solid fills only, judged at 16 and 32 px first:
+- Built from shapes: capitals drawn on a coarse grid with only squares, quarter circles or
+  triangles, the basic shapes of the level editor. "SVG" over "2HW" is a 17 by 11 grid.
+- Martian, bolder: the font as one solid mass: fused lines, knocked out of lime, a diagonal
+  color split, very angular letters (glyphs.json "chunky", simplified within 110 font units).
 """
-import json, pathlib, os
+import json, math, pathlib, os
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 OUT = pathlib.Path(os.environ.get('MOCKUP_OUT', 'out'))
 OUT.mkdir(exist_ok=True)
 
 INK, MUTE, FAINT, BG, RAISED, LIME = '#f1ecf6', '#9a93a6', '#5f5969', '#0c0a0f', '#1e1a25', '#c8ff4d'
-DATA = json.load(open('glyphs.json'))
-G = DATA['glyphs']
-ADV, CAP, GAP = DATA['advance'], DATA['cap'], 200
-W, H = 3 * ADV, 2 * CAP + GAP
-ROWS = ['SVG', '2HW']
 
 CSS = f"""
 *{{box-sizing:border-box}}
@@ -34,220 +28,170 @@ body{{margin:0;background:#050407;color:{INK};font-family:'Bricolage Grotesque',
 .page>header p{{margin:12px 0 0;color:{MUTE};font-size:17px;max-width:860px;line-height:1.5}}
 .group h2{{margin:0 0 6px;font-size:28px;font-weight:700;letter-spacing:-.01em}}
 .group>p{{margin:0 0 24px;color:{MUTE};font-size:16px;max-width:900px;line-height:1.5}}
-.grid{{display:grid;grid-template-columns:repeat(3,470px);gap:20px}}
+.grid{{display:grid;grid-template-columns:repeat(4,350px);gap:20px}}
 .card{{background:{BG};display:flex;flex-direction:column}}
-.stage{{height:340px;display:flex;align-items:center;justify-content:center;font-size:110px}}
-.foot{{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:0 20px 20px}}
+.small{{display:flex;align-items:center;justify-content:center;gap:28px;height:110px}}
+.stage{{height:250px;display:flex;align-items:center;justify-content:center;font-size:96px}}
+.foot{{padding:0 20px 20px}}
 .foot .num{{font-size:15px;font-weight:700;color:{MUTE}}}
-.foot .num small{{display:block;font-size:12px;font-weight:500;color:{FAINT};margin-top:3px;max-width:230px;line-height:1.4}}
-.sm{{display:flex;align-items:center;gap:18px}}
-.corner{{font-size:21px;display:flex;align-items:center}}
-.favs{{display:flex;align-items:center;gap:10px}}
+.foot .num small{{display:block;font-size:12px;font-weight:500;color:{FAINT};margin-top:3px;line-height:1.4}}
 """
 
 
-def at(i, row):
-    return f'translate({i * ADV} {CAP + row * (CAP + GAP)})'
+def svg(body, view, height, unit='px'):
+    x0, y0, w, h = view
+    width = height * w / h
+    return f'<svg viewBox="{x0} {y0} {w} {h}" style="width:{width:.2f}{unit};height:{height}{unit};flex:none" aria-hidden="true">{body}</svg>'
 
 
-def solid(ch, fill):
-    return f'<path d="{G[ch]["d"]}" fill="{fill}"/>'
+def square_view(view, pad):
+    x0, y0, w, h = view
+    side = max(w, h) + 2 * pad
+    return (x0 + w / 2 - side / 2, y0 + h / 2 - side / 2, side, side)
 
 
-def facet(ch, fill, level='coarse'):
-    return f'<path d="{G[ch][level]}" fill="{fill}"/>'
+# Built from shapes.
+CELL = 100
+CORNERS = {'tl': (0, 0), 'tr': (1, 0), 'br': (1, 1), 'bl': (0, 1)}
+OPPOSITE = {'tl': 'br', 'tr': 'bl', 'br': 'tl', 'bl': 'tr'}
+# Letters on a 3 by 5 grid. '#' full, '.' empty; a b c d are quarter circles rounded at the
+# top-left, top-right, bottom-right and bottom-left corner; 1 2 3 4 are triangles that cut off
+# the same corners.
+ROUND = dict(zip('abcd', ['tl', 'tr', 'br', 'bl']))
+TRI = dict(zip('1234', ['tl', 'tr', 'br', 'bl']))
+ROUNDED = {
+    'S': ['a###b', '#....', 'd###b', '....#', 'd###c'],
+    'V': ['#...#', '#...#', '#...#', 'd#.#c', '.d#c.'],
+    'G': ['a###b', '#....', '#.###', '#...#', 'd###c'],
+    '2': ['a###b', '....#', 'a###c', '#....', '#####'],
+    'H': ['#...#', '#...#', '#####', '#...#', '#...#'],
+    'W': ['#...#', '#...#', '#.#.#', '#####', 'dc.dc'],
+}
+LETTERS = {
+    'round': ROUNDED,
+    # The angle set: each quarter circle becomes a triangle cutting the same corner.
+    'angle': {ch: [row.translate(str.maketrans('abcd', '1234')) for row in rows] for ch, rows in ROUNDED.items()},
+    # The square set: every cell full, the V stepping down like pixels.
+    'square': {ch: [row.translate(str.maketrans('abcd', '####')) for row in rows] for ch, rows in ROUNDED.items()},
+}
+LETTERS['square']['V'] = ['#...#', '#...#', '#...#', '.#.#.', '..#..']
+LETTERS['square']['W'] = ['#...#', '#...#', '#.#.#', '#####', '##.##']
 
 
-def dots(ch, color, level='coarse', r=16):
-    return ''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{color}"/>' for x, y in G[ch][level + 'Pts'])
+def corner(k, x, y):
+    cx, cy = CORNERS[k]
+    return (x + cx * CELL, y + cy * CELL)
 
 
-def outline(ch, color, width=14):
-    return f'<path d="{G[ch]["d"]}" fill="none" stroke="{color}" stroke-width="{width}" stroke-linejoin="round"/>'
+def cell(kind, x, y, fill):
+    if kind == '#':
+        return f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" fill="{fill}" stroke="{fill}" stroke-width="8"/>'
+    if kind in ROUND:
+        k = ROUND[kind]
+        center = corner(OPPOSITE[k], x, y)
+        others = [corner(o, x, y) for o in CORNERS if o not in (k, OPPOSITE[k])]
+        p1, p2 = others
+        a1 = math.atan2(p1[1] - center[1], p1[0] - center[0])
+        ak = math.atan2(corner(k, x, y)[1] - center[1], corner(k, x, y)[0] - center[0])
+        sweep = 1 if abs(math.remainder(a1 + math.pi / 4 - ak, 2 * math.pi)) < .1 else 0
+        return f'<path d="M{center[0]} {center[1]}L{p1[0]} {p1[1]}A{CELL} {CELL} 0 0 {sweep} {p2[0]} {p2[1]}Z" fill="{fill}" stroke="{fill}" stroke-width="8"/>'
+    if kind in TRI:
+        k = TRI[kind]
+        pts = [corner(o, x, y) for o in CORNERS if o != k]
+        return f'<polygon points="{" ".join(f"{a},{b}" for a, b in pts)}" fill="{fill}" stroke="{fill}" stroke-width="8"/>'
+    return ''
 
 
-def anchors(ch, color, handle=MUTE, size=56):
-    """The glyph as a selected vector path: a thin outline with square anchor points on its key points."""
-    out = outline(ch, color, 16)
-    s = size / 2
-    out += ''.join(f'<rect x="{x - s}" y="{y - s}" width="{size}" height="{size}" fill="{BG}" stroke="{color}" stroke-width="12"/>' for x, y in G[ch]['markers'])
+def grid_block(style, color=lambda ch: INK):
+    """SVG over 2HW: three letters of 5 by 5 cells with 1 cell between them, two rows with 1 cell between."""
+    out = ''
+    for r, word in enumerate(['SVG', '2HW']):
+        for i, ch in enumerate(word):
+            for gy, row in enumerate(LETTERS[style][ch]):
+                for gx, kind in enumerate(row):
+                    out += cell(kind, (i * 6 + gx) * CELL, (r * 6 + gy) * CELL, color(ch))
     return out
 
 
-def block(draw):
-    """draw(ch, row, col) returns the SVG for one letter; the block is SVG over 2HW."""
-    return ''.join(f'<g transform="{at(i, r)}">{draw(ch, r, i)}</g>' for r, row in enumerate(ROWS) for i, ch in enumerate(row))
+GRID_VIEW = (0, 0, 17 * CELL, 11 * CELL)
+lime2 = lambda ch: LIME if ch == '2' else INK
+
+# Martian, bolder.
+DATA = json.load(open('glyphs.json'))
+G = DATA['glyphs']
+ADV, CAP = DATA['advance'], DATA['cap']
 
 
-def lime_two(ch, fill=INK):
-    return LIME if ch == '2' else fill
+def martian_block(fill=lime2, gap=200, kind='d', size_view=True):
+    out = ''
+    for r, word in enumerate(['SVG', '2HW']):
+        for i, ch in enumerate(word):
+            out += f'<path transform="translate({i * ADV} {CAP + r * (CAP + gap)})" d="{G[ch][kind]}" fill="{fill(ch)}"/>'
+    return out, (0, 0, 3 * ADV, 2 * CAP + gap)
 
 
-def svg_el(body, view, height_em=1.5, pad=40):
-    x0, y0, w, h = view
-    width = height_em * w / h
-    return (f'<svg viewBox="{x0 - pad} {y0 - pad} {w + 2 * pad} {h + 2 * pad}" style="width:{width:.3f}em;height:{height_em}em;flex:none;overflow:visible" aria-hidden="true">{body}</svg>')
-
-
-def icon(body, view, pad=60):
-    x0, y0, w, h = view
-    side = max(w, h) + 2 * pad
-    cx, cy = x0 + w / 2, y0 + h / 2
-    box = f'{cx - side / 2} {cy - side / 2} {side} {side}'
-    return ''.join(f'<svg viewBox="{box}" width="{s}" height="{s}" aria-hidden="true">{body}</svg>' for s in (32, 16))
-
-
-BLOCK = (0, 0, W, H)
 LOGOS = []
 
 
-def add(group, name, body, note, view=BLOCK, fav_body=None, fav_view=None, height=1.5):
-    LOGOS.append((group, name, svg_el(body, view, height), icon(fav_body or body, fav_view or view), note))
+def add(group, name, body, view, note, pad):
+    LOGOS.append((group, name, body, view, note, pad))
 
 
-# Vector in, shapes out.
-GR = 'Vector in, shapes out'
-add(GR, 'Path to polygons', block(lambda ch, r, i: anchors(ch, INK) if r == 0 else facet(ch, lime_two(ch))),
-    'SVG is a selected vector path with its anchor points. 2HW is the same letters cut into straight edges, what the game gets.',
-    fav_body=block(lambda ch, r, i: outline(ch, INK, 40) if r == 0 else facet(ch, lime_two(ch))))
-add(GR, 'Path to lime polygons', block(lambda ch, r, i: anchors(ch, MUTE, FAINT) if r == 0 else facet(ch, LIME)),
-    'The vector in muted gray, the output all lime.',
-    fav_body=block(lambda ch, r, i: outline(ch, MUTE, 40) if r == 0 else facet(ch, LIME)))
-add(GR, 'Polygons with corners', block(lambda ch, r, i: solid(ch, INK) if r == 0 else facet(ch, lime_two(ch)) + dots(ch, LIME if ch != '2' else INK, r=18)),
-    'SVG smooth and solid. 2HW cut into straight edges, every corner marked with a point.')
-add(GR, 'Low-poly', block(lambda ch, r, i: facet(ch, lime_two(ch))),
-    'Every letter cut into straight edges. Looks like the font until you look closely.')
-add(GR, 'Smooth to sharp', block(lambda ch, r, i: solid(ch, INK) if r == 0 else facet(ch, lime_two(ch))),
-    'Only the second line cut into straight edges: smooth in, sharp out. Quiet, the idea is there for whoever notices.')
-add(GR, 'Outline to solid', block(lambda ch, r, i: outline(ch, INK, 22) if r == 0 else solid(ch, lime_two(ch))),
-    'No handles: SVG as a thin path, 2HW filled.',
-    fav_body=block(lambda ch, r, i: outline(ch, INK, 50) if r == 0 else solid(ch, lime_two(ch))))
+GR = 'Built from shapes'
+add(GR, 'Squares', grid_block('square', lime2), GRID_VIEW, 'Only squares, like pixels. The sharpest at 16 px.', 50)
+add(GR, 'Squares and quarter circles', grid_block('round', lime2), GRID_VIEW, 'Rounded corners from quarter circles. Softer, closer to the app\'s round buttons.', 50)
+add(GR, 'Squares and triangles', grid_block('angle', lime2), GRID_VIEW, 'Cut corners from triangles. Angular, like polygons in the editor.', 50)
+add(GR, 'Rounded, no lime', grid_block('round'), GRID_VIEW, 'The rounded set in ink only.', 50)
+LIME_TILE = f'<rect x="-100" y="-100" width="{19 * CELL}" height="{13 * CELL}" rx="90" fill="{LIME}"/>'
+add(GR, 'Rounded on lime', LIME_TILE + grid_block('round', lambda ch: BG), (-100, -100, 1900, 1300), 'Dark letters on a lime block. The strongest favicon.', 0)
+add(GR, 'Squares on lime', LIME_TILE + grid_block('square', lambda ch: BG), (-100, -100, 1900, 1300), 'The pixel set on lime.', 0)
 
-# Happy Wheels.
-GR = 'Happy Wheels'
-PAD_X, PAD_Y, WR = 150, 140, 230
-
-
-def cart(fill, letters):
-    """The block as a vehicle body with two wheels under it."""
-    x0, y0, x1, y1 = -PAD_X, -PAD_Y, W + PAD_X, H + PAD_Y
-    body = f'<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="70" fill="{fill}"/>' + letters
-    wheel = LIME if fill == INK else INK
-    for cx in (x0 + 380, x1 - 380):
-        body += f'<circle cx="{cx}" cy="{y1 + WR * .55}" r="{WR}" fill="{wheel}"/><circle cx="{cx}" cy="{y1 + WR * .55}" r="{WR * .4}" fill="{BG}"/>'
-    return body, (x0, y0, x1 - x0, y1 - y0 + WR * 1.6)
-
-
-b, v = cart(RAISED, block(lambda ch, r, i: solid(ch, lime_two(ch))))
-add(GR, 'Cart', b, 'The block is the body, two wheels under it. A Happy Wheels vehicle made of the name.', v, height=1.7)
-b, v = cart(LIME, block(lambda ch, r, i: solid(ch, BG)))
-add(GR, 'Lime cart', b, 'Dark letters on a lime body, ink wheels.', v, height=1.7)
-b, v = cart(RAISED, block(lambda ch, r, i: anchors(ch, INK) if r == 0 else facet(ch, lime_two(ch))))
-add(GR, 'Vector cart', b, 'The cart carrying the conversion: path on top, polygons below.', v, height=1.7,
-    fav_body=cart(RAISED, block(lambda ch, r, i: outline(ch, INK, 40) if r == 0 else facet(ch, lime_two(ch))))[0])
-
-
-def downhill():
-    body, _ = cart(RAISED, block(lambda ch, r, i: solid(ch, lime_two(ch))))
-    ground_y = H + PAD_Y + WR * 1.55
-    body = (f'<g transform="rotate(-14 {W / 2} {ground_y})">{body}'
-            f'<path d="M{-PAD_X - 700} {ground_y + 20} L{W + PAD_X + 700} {ground_y + 20}" stroke="{FAINT}" stroke-width="44" stroke-linecap="round"/></g>')
-    return body, (-PAD_X - 650, -PAD_Y - 560, W + 2 * PAD_X + 1300, H + PAD_Y * 2 + WR * 1.6 + 950)
-
-
-b, v = downhill()
-add(GR, 'Downhill', b, 'The cart rolling down a slope. The game in one picture.', v, height=1.9)
-TUMBLE = [(0, 0, 0), (0, 0, 0), (0, 0, 0), (-5, 0, 0), (9, 30, 20), (32, 130, 90)]
-
-
-def tumble(ch, r, i):
-    a, dx, dy = TUMBLE[r * 3 + i]
-    return f'<g transform="rotate({a} {ADV / 2} {-CAP / 2}) translate({dx} {dy})">{solid(ch, lime_two(ch))}</g>'
-
-
-add(GR, 'Crash', block(tumble), 'SVG stands, 2HW starts to fall over: the ragdoll humor, kept small.')
-
-# Editor.
-GR = 'Editor'
-
-
-def selection(body, color=LIME):
-    x0, y0, x1, y1 = -110, -110, W + 110, H + 110
-    s = 70
-    handles = ''.join(f'<rect x="{x - s / 2}" y="{y - s / 2}" width="{s}" height="{s}" fill="{BG}" stroke="{color}" stroke-width="16"/>'
-                      for x in (x0, (x0 + x1) / 2, x1) for y in (y0, (y0 + y1) / 2, y1) if not (x == (x0 + x1) / 2 and y == (y0 + y1) / 2))
-    return (f'{body}<rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" fill="none" stroke="{color}" stroke-width="10"/>{handles}',
-            (x0 - 40, y0 - 40, x1 - x0 + 80, y1 - y0 + 80))
-
-
-b, v = selection(block(lambda ch, r, i: solid(ch, INK)))
-add(GR, 'Selected', b, 'The block as a selected object in the editor: a lime box with handles. What you get after pasting.', v)
-b, v = selection(block(lambda ch, r, i: solid(ch, lime_two(ch))), INK)
-add(GR, 'Selected, ink box', b, 'The same with an ink box and the lime 2.', v)
-
-
-def grid_behind(body):
-    step = 150
-    pts = ''.join(f'<circle cx="{x}" cy="{y}" r="11" fill="{FAINT}"/>' for x in range(-300, W + 301, step) for y in range(-300, H + 301, step))
-    return pts + body, (-330, -330, W + 660, H + 660)
-
-
-b, v = grid_behind(block(lambda ch, r, i: solid(ch, lime_two(ch))))
-add(GR, 'On the grid', b, 'The block on the editor\'s dot grid.', v, fav_body=block(lambda ch, r, i: solid(ch, lime_two(ch))), fav_view=BLOCK)
-
-BANDS = [INK, '#e4f0c4', '#d8f79a', '#cffb72', LIME]
-
-
-def banded():
-    """2HW filled with stepped bands, the way the tool cuts gradients; SVG solid ink."""
-    clip = ''.join(f'<path transform="{at(i, 1)}" d="{G[ch]["d"]}"/>' for i, ch in enumerate('2HW'))
-    top = CAP + GAP
-    n = len(BANDS)
-    bands = ''.join(f'<rect x="-50" y="{top + k * CAP / n - 2}" width="{W + 100}" height="{CAP / n + 4}" fill="{c}"/>' for k, c in enumerate(BANDS))
-    first = ''.join(f'<g transform="{at(i, 0)}">{solid(ch, INK)}</g>' for i, ch in enumerate('SVG'))
-    return f'<defs><clipPath id="bands">{clip}</clipPath></defs>{first}<g clip-path="url(#bands)">{bands}</g>'
-
-
-add(GR, 'Bands', banded(), 'The second line goes from ink to lime in hard steps, the way svg2hw cuts gradients into bands.')
-
-
-def compare():
-    """Left of the compare line the letters are paths, right of it they are filled shapes."""
-    mid = W / 2
-    left = block(lambda ch, r, i: outline(ch, INK, 22))
-    right = block(lambda ch, r, i: facet(ch, lime_two(ch)))
-    return (f'<defs><clipPath id="cl"><rect x="-200" y="-200" width="{mid + 200}" height="{H + 400}"/></clipPath>'
-            f'<clipPath id="cr"><rect x="{mid}" y="-200" width="{W}" height="{H + 400}"/></clipPath></defs>'
-            f'<g clip-path="url(#cl)">{left}</g><g clip-path="url(#cr)">{right}</g>'
-            f'<rect x="{mid - 9}" y="-120" width="18" height="{H + 240}" fill="{INK}"/><circle cx="{mid}" cy="{H / 2}" r="95" fill="{INK}"/>')
-
-
-add(GR, 'Compare line', compare(), 'The app\'s compare line through the block: paths on the left, game shapes on the right.')
+GR = 'Martian, bolder'
+b, v = martian_block(gap=40)
+add(GR, 'Fused', b, v, 'The two lines pushed together into one solid block.', 60)
+b, v = martian_block(fill=lambda ch: INK, gap=40)
+add(GR, 'Fused, ink', b, v, 'The same in ink only.', 60)
+b, v = martian_block(fill=lambda ch: '#000', gap=40)
+x0, y0, w, h = v
+KNOCK = (f'<defs><mask id="knock"><rect x="-140" y="-140" width="{w + 280}" height="{h + 280}" fill="#fff"/>{b.replace("#000", "#000")}</mask></defs>'
+         f'<rect x="-140" y="-140" width="{w + 280}" height="{h + 280}" rx="60" fill="{LIME}" mask="url(#knock)"/>')
+add(GR, 'Cut out of lime', KNOCK, (-140, -140, w + 280, h + 280), 'The letters cut out of a lime block: the page shows through.', 0)
+b_ink, v = martian_block(fill=lambda ch: INK, gap=40)
+b_lime, _ = martian_block(fill=lambda ch: LIME, gap=40)
+x0, y0, w, h = v
+SPLIT = (f'<defs><clipPath id="up"><polygon points="-50,-50 {w + 50},-50 {w + 50},{h * .18} -50,{h * .82}"/></clipPath>'
+         f'<clipPath id="down"><polygon points="-50,{h * .82} {w + 50},{h * .18} {w + 50},{h + 50} -50,{h + 50}"/></clipPath></defs>'
+         f'<g clip-path="url(#up)">{b_ink}</g><g clip-path="url(#down)">{b_lime}</g>')
+add(GR, 'Diagonal', SPLIT, v, 'Ink turning into lime along one diagonal through the block.', 60)
+b, v = martian_block(gap=120, kind='chunky')
+add(GR, 'Angular', b, v, 'The letters cut into a few straight edges: polygons, the way the game draws them.', 60)
+b, v = martian_block(fill=lambda ch: INK if ch in 'SVG' else LIME, gap=40)
+add(GR, 'Lime second line', b, v, 'Fused, with 2HW in lime: in, then out.', 60)
 
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet">'
 INTROS = {
-    'Vector in, shapes out': 'The letters\' real outlines from Martian Mono: the top line as the vector you load, the bottom line as what svg2hw turns it into.',
-    'Happy Wheels': 'The block as something that rolls, crashes or falls, without borrowing any of the game\'s art.',
-    'Editor': 'The block as an object in the level editor, or with the app\'s own tools on it.',
+    'Built from shapes': 'Capitals drawn on a coarse grid with only basic shapes, the kind the level editor is made of. Each letter is 5 by 5 cells, the whole block 17 by 11, so it stays sharp as a favicon.',
+    'Martian, bolder': 'Martian Mono expanded as one solid mass. No outlines, no small parts.',
 }
 
 sections, current, n = '', None, 0
-for group, name, logo, favicon, note in LOGOS:
+for group, name, body, view, note, pad in LOGOS:
     if group != current:
         if current:
             sections += '</div></section>'
         sections += f'<section class="group"><h2>{group}</h2><p>{INTROS[group]}</p><div class="grid">'
         current = group
     n += 1
-    sections += (f'<div class="card"><div class="stage">{logo}</div>'
-                 f'<div class="foot"><span class="num">{n}. {name}<small>{note}</small></span>'
-                 f'<span class="sm"><span class="corner">{logo}</span><span class="favs">{favicon}</span></span></div></div>')
+    fav = square_view(view, pad)
+    smalls = ''.join(svg(body, fav, s) for s in (64, 32, 16))
+    sections += (f'<div class="card"><div class="small">{smalls}</div><div class="stage">{svg(body, view, 1.9, "em")}</div>'
+                 f'<div class="foot"><span class="num">{n}. {name}<small>{note}</small></span></div></div>')
 sections += '</div></section>'
 
 page = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 18</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 19</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw logo, round 18</h1><p>The stacked capitals in Martian Mono expanded, with an idea inside, {n} ways. Each card: large, the app corner's size, favicon at 32 and 16 px.</p></header>
+<header><h1>svg2hw logo, round 19</h1><p>{n} logos, solid fills only. Each card starts small (64, 32 and 16 px, how it shows as an icon and in a tab), then large.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(page, encoding='utf8')
