@@ -6,9 +6,10 @@ the columns. The stacked capitals liked in rounds 15 to 17 were monospaced, wher
 This round: monospaced fonts only, each letter centered in its column so S V G sit over 2 H W.
 Rules: one font; block square; the gap between columns (each as wide as the widest letter, so
 nothing overflows) equals the gap between the lines; solid and bold; lime 2.
-Square with equal gaps: 3w + 2g = 2h + g, so g = 2h - 3w. Fonts narrow enough get that gap and no
-scaling. Wider ones get a gap of 0.12 h and the smallest even horizontal squeeze that makes the
-square (noted on the card); more than 18% squeeze is left out.
+Round 23 feedback (2): the horizontal and vertical gaps differ. Letters narrower than their
+column leave wider visible gaps; now the line gap equals the average visible gap between
+neighboring letters (formula in font_block). Fonts too wide get the smallest even horizontal
+squeeze that keeps that gap at 0.12 h; more than 18% squeeze is left out.
 fonts.json: outlines from a fontTools script (session scratchpad, not in the repo).
 """
 import json, math, pathlib, os
@@ -146,24 +147,36 @@ FONT_DATA = json.load(open('fonts.json'))
 GAP_MIN = .12
 
 
+PAIRS = [('S', 'V'), ('V', 'G'), ('2', 'H'), ('H', 'W')]
+
+
 def font_block(font, color=lime2):
-    """The six letters in a 3 by 2 grid of columns; returns body, view and the horizontal scale."""
+    """The six letters in a 3 by 2 grid of columns; returns body, view and the horizontal scale.
+
+    Columns are as wide as the widest letter and letters are centered, so the columns line up.
+    The gap between the lines equals the average visible gap between neighboring letters.
+    With a column gap c, column width m and average neighbor width a (all times the scale sx):
+    visible gap v = c + m - a; square: 3m + 2c = 2h + v, so c = 2h - a - 2m and v = 2h - 2a - m.
+    """
     gl = font['glyphs']
     h = font['cap']
-    w = max(gl[c]['w'] for c in 'SVG2HW')  # the widest letter sets the column, so nothing spills out
-    g = 2 * h - 3 * w
+    m0 = max(gl[c]['w'] for c in 'SVG2HW')
+    a0 = sum(gl[x]['w'] + gl[y]['w'] for x, y in PAIRS) / (2 * len(PAIRS))
     sx = 1
-    if g < GAP_MIN * h:
-        g = GAP_MIN * h
-        sx = (2 * h - g) / 3 / w
-    col = w * sx
+    if 2 * h - 2 * a0 - m0 < GAP_MIN * h:  # too wide: squeeze until the visible gap is GAP_MIN
+        sx = (2 * h - GAP_MIN * h) / (2 * a0 + m0)
+    m, a = m0 * sx, a0 * sx
+    c = 2 * h - a - 2 * m
+    v = 2 * h - 2 * a - m
+    if c < 0:
+        return '', (0, 0, 1, 1), 0
     out = ''
     for r, row in enumerate(['SVG', '2HW']):
         for i, ch in enumerate(row):
-            x = i * (col + g) + (col - gl[ch]['w'] * sx) / 2
-            y = r * (h + g) + h - gl[ch]['base']
+            x = i * (m + c) + (m - gl[ch]['w'] * sx) / 2
+            y = r * (h + v) + h - gl[ch]['base']
             out += f'<path transform="translate({x:.1f} {y:.1f}) scale({sx:.3f} 1)" d="{gl[ch]["d"]}" fill="{color(ch)}"/>'
-    side = 2 * h + g
+    side = 2 * h + v
     return out, (0, 0, side, side), sx
 
 
