@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next: the logo.** Mockup round 22 (`design/mockups/build.py`, http://localhost:5180/) sets 20
+- **Next: the logo.** Round 23: monospaced fonts in aligned columns (round 22 was rejected: strange, V and H not aligned). Before that, round 22 set 20
   real Google Fonts by the rules the user settled on: "SVG" over "2HW", one typeface, the block a
   square with the same gap between letters and between lines, solid and bold, readable at 16 px,
   lime 2. Waiting for the pick. `fonts.json` holds the outlines (fontTools script in the session

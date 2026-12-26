@@ -1,18 +1,15 @@
-"""Writes out/index.html: round 22 of the svg2hw redesign, the logo: real typefaces, set by the rules.
+"""Writes out/index.html: round 23 of the svg2hw redesign, the logo: monospaced fonts in columns.
 
-Round 21 feedback: they don't like that (self-drawn monoline) font; it looks strange, like
-nothing they have seen, and not in a good way. Do lots of different fonts with different vibes,
-using the rules found so far:
-- "SVG" over "2HW", every letter from one typeface.
-- The whole block is a square, with the same gap between letters and between the lines.
-- Solid and bold, no small details, readable at 16 px.
-fonts.json holds the six letters' outlines from 23 Google Fonts (fontTools script, not in the
-repo). Each block: cap height h, gap g, column width w = (2h - g) / 3, so 3w + 2g = 2h + g. The gap is
-what makes a square without scaling, kept between 0.1 h and 0.3 h; each line is then scaled
-horizontally to the block's width; fonts that need more than about 18% are left out (the wide
-display fonts: Lilita One, Bungee, Luckiest Guy, Russo One and similar). Letters sit edge to edge with the gap
-between them; each line is scaled to the block's width.
-Rounds 1 to 21 are in git history.
+Round 22 feedback: the (condensed, edge-to-edge) fonts look strange, and letters such as V and H
+don't line up horizontally. Round 22 spaced letters edge to edge and scaled each line, which broke
+the columns. The stacked capitals liked in rounds 15 to 17 were monospaced, where columns line up.
+This round: monospaced fonts only, each letter centered in its column so S V G sit over 2 H W.
+Rules: one font; block square; the gap between letters (column gap, measured from the H's width)
+equals the gap between the lines; solid and bold; lime 2.
+Square with equal gaps: 3w + 2g = 2h + g, so g = 2h - 3w. Fonts narrow enough get that gap and no
+scaling. Wider ones get a gap of 0.12 h and the smallest even horizontal squeeze that makes the
+square (noted on the card); more than 15% squeeze is left out.
+fonts.json: outlines from a fontTools script (session scratchpad, not in the repo).
 """
 import json, math, pathlib, os
 
@@ -146,47 +143,41 @@ def add(group, name, body, view, note, pad):
 
 
 FONT_DATA = json.load(open('fonts.json'))
-GAP_MIN, GAP_MAX = .1, .3
+GAP_MIN = .12
 
 
 def font_block(font, color=lime2):
-    """The six letters of one font as a square block; returns body, view and the most any line was scaled.
-
-    Letters sit edge to edge with one gap g, the same between the lines. Each line is scaled
-    horizontally so it is exactly as wide as the block is tall.
-    """
+    """The six letters in a 3 by 2 grid of columns; returns body, view and the horizontal scale."""
     gl = font['glyphs']
     h = font['cap']
-    rows = ['SVG', '2HW']
-    widths = [sum(gl[c]['w'] for c in row) for row in rows]
-    # The gap that makes a square without scaling (for the average line), kept within limits.
-    g = min(max(2 * h - sum(widths) / 2, GAP_MIN * h), GAP_MAX * h)
-    side = 2 * h + g
-    out, worst = '', 1
-    for r, row in enumerate(rows):
-        sx = (side - 2 * g) / widths[r]
-        worst = sx if abs(sx - 1) > abs(worst - 1) else worst
-        x = 0
-        for ch in row:
+    w = gl['H']['w']
+    g = 2 * h - 3 * w
+    sx = 1
+    if g < GAP_MIN * h:
+        g = GAP_MIN * h
+        sx = (2 * h - g) / 3 / w
+    col = w * sx
+    out = ''
+    for r, row in enumerate(['SVG', '2HW']):
+        for i, ch in enumerate(row):
+            x = i * (col + g) + (col - gl[ch]['w'] * sx) / 2
             y = r * (h + g) + h - gl[ch]['base']
             out += f'<path transform="translate({x:.1f} {y:.1f}) scale({sx:.3f} 1)" d="{gl[ch]["d"]}" fill="{color(ch)}"/>'
-            x += gl[ch]['w'] * sx + g
-    return out, (0, 0, side, side), worst
+    side = 2 * h + g
+    return out, (0, 0, side, side), sx
 
 
-GR = 'Typefaces'
+GR = 'Monospaced, in columns'
 for font in FONT_DATA:
     body, view, sx = font_block(font)
-    if not .82 <= sx <= 1.18:  # past that the letters look visibly distorted
+    if sx < .85:
         continue
-    stretch = ''
-    if abs(sx - 1) >= .04:
-        stretch = f' Squeezed to {sx * 100:.0f}% width to make the square.' if sx < 1 else f' Stretched to {sx * 100:.0f}% width to make the square.'
-    add(GR, font['family'], body, view, font['note'] + stretch, view[2] * .07)
+    note = font['note'] + (f' Squeezed to {sx * 100:.0f}% width.' if sx < .995 else ' Exact square, no squeeze.')
+    add(GR, font['family'], body, view, note, view[2] * .07)
 
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet">'
 INTROS = {
-    'Typefaces': 'Real typefaces with different vibes, all set by the same rules: SVG over 2HW, a square block, the same gap between letters and between the lines, lime 2.',
+    'Monospaced, in columns': 'Every letter centered in its column, so S, V, G line up over 2, H, W. The gap between the lines is the gap between letters. Square, lime 2.',
 }
 
 sections, current, n = '', None, 0
@@ -204,9 +195,9 @@ for group, name, body, view, note, pad in LOGOS:
 sections += '</div></section>'
 
 page = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 22</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 23</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw logo, round 22</h1><p>{n} logos, solid fills only. Each card starts small (64, 32 and 16 px, how it shows as an icon and in a tab), then large.</p></header>
+<header><h1>svg2hw logo, round 23</h1><p>{n} logos, solid fills only. Each card starts small (64, 32 and 16 px, how it shows as an icon and in a tab), then large.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(page, encoding='utf8')
