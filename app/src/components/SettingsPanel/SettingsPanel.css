@@ -4,11 +4,11 @@
   flex-direction: column;
   justify-content: safe center;
   min-height: 100vh;
-  padding: 92px 48px 40px 56px;
+  padding: 98px 48px 44px 56px;
 
   > .logo {
     position: absolute;
-    top: 32px;
+    top: 34px;
     left: 56px;
   }
 
@@ -20,7 +20,7 @@
   .file-name {
     align-self: flex-start;
     max-width: 100%;
-    margin-bottom: 22px;
+    margin-bottom: 26px;
     overflow: hidden;
     font-size: 30px;
     font-weight: 600;
@@ -45,6 +45,6 @@
 
   .copy-bar,
   .file-actions {
-    margin-top: 28px;
+    margin-top: 30px;
   }
 }
