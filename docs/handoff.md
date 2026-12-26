@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next session: the redesign mockups** ("The redesign mockup" below). Round 7 (first screen + 4 concepts) is
+- **Next session: the redesign mockups** ("The redesign mockup" below). Round 8 (round 7 concepts tested on square, wide and tall SVGs) is
   waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
@@ -143,7 +143,7 @@ color-to-transparent fade).
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
 ## The redesign mockup (next)
-- Status: round 7 built, the user hasn't picked yet. `design/mockups/build.py` writes
+- Status: round 8 built, the user hasn't picked yet. `design/mockups/build.py` writes
   `out/index.html` (copies `woman.svg`, gitignored third-party art, as the drawing). Mockups only,
   nothing in `app/` changed yet.
 - What the user rejected, and why (keep it in mind):
@@ -176,6 +176,13 @@ color-to-transparent fade).
 - Round 7: 0 First screen (big "Drop an SVG anywhere", Choose a file); 1 Buy box (column is one
   centered block ending in Copy); 2 Mirror (input left of the line, output right); 3 Result first;
   4 Show, don't name. Every column is one centered block, no gaps.
+- Round 7 feedback: they only look good because the example is square; make sure other SVGs work.
+- Round 8: each concept shown with woman.svg (1:1), test-svgs/city.svg (2:1) and
+  design/mockups/vase.svg (2:3, gitignored, copied from ~/Downloads/22376639_6615654.svg), at half
+  size. The drawing is fitted into its area; tags and the view switch are pinned to the drawing's
+  edges. Finding: wide drawings leave empty bands above and below beside a column. Proposed rule:
+  when the drawing is wider than the space beside the column, the controls move to a band below
+  (shown for Buy box only).
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in

@@ -1,4 +1,7 @@
-"""Writes out/index.html: round 7 of the svg2hw redesign.
+"""Writes out/index.html: round 8 of the svg2hw redesign, the round 7 concepts with a
+square, a wide and a tall drawing.
+
+Round 7 feedback: they look good only because the example is square; check other shapes.
 
 Round 6 feedback: never show a list of files. Most people upload one SVG, copy and close
 the page, so the page handles one file: its name, Open another SVG, and drop anywhere.
@@ -11,8 +14,8 @@ empty, with floating surfaces over plain page. Rules for this round:
 - The column holds what earns its height (the result, the settings, Copy), as one block.
 - One page background, no borders, Copy is the only accent.
 
-The example drawing is woman.svg in this folder (third-party art, gitignored because the repo
-is public).
+Drawings: woman.svg (square) and vase.svg (tall) in this folder, third-party art gitignored
+because the repo is public; city.svg (wide) from ../../test-svgs.
 """
 import pathlib, os, shutil
 
@@ -20,6 +23,8 @@ os.chdir(os.path.dirname(os.path.abspath(__file__)))
 OUT = pathlib.Path(os.environ.get('MOCKUP_OUT', 'out'))
 OUT.mkdir(exist_ok=True)
 shutil.copyfile('woman.svg', OUT / 'woman.svg')
+shutil.copyfile('vase.svg', OUT / 'vase.svg')
+shutil.copyfile('../../test-svgs/city.svg', OUT / 'city.svg')
 
 CSS = """
 :root{--bg:#0c0a0f;--ink:#f1ecf6;--mute:#9a93a6;--faint:#5f5969;--accent:#c8ff4d}
@@ -68,23 +73,37 @@ p{margin:0}
 CHEV = '<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
 
-def compare(size, tags=True):
-    x = size // 2
+ARTS = {
+    'square': dict(src='woman.svg', name='woman.svg', w=300, h=300, size='300 by 300 mm', paths='297'),
+    'wide': dict(src='city.svg', name='city.svg', w=650, h=325, size='650 by 325 px', paths='1,804'),
+    'tall': dict(src='vase.svg', name='vase.svg', w=500, h=750, size='500 by 750 px', paths='14'),
+}
+
+
+def viewer(vw, vh, art, tags=True):
+    """The drawing fitted into a vw by vh area, with the compare line and everything that sits on it.
+
+    Tags and the view switch are pinned to the drawing's own edges, not the area's, so they
+    always sit on the picture whatever its shape.
+    """
+    k = min(vw / art['w'], vh / art['h'])
+    dw, dh = round(art['w'] * k), round(art['h'] * k)
+    x0, y0 = (vw - dw) // 2, (vh - dh) // 2
+    x = dw // 2
+    src = art['src']
     t = (f'<span class="tag on-art" style="left:20px;color:var(--mute)">Your SVG</span>'
          f'<span class="tag on-art" style="right:20px">In game</span>') if tags else ''
-    return f'''<div style="position:relative;width:{size}px;height:{size}px;flex:none">
-  <img src="woman.svg" alt="" style="position:absolute;inset:0;width:{size}px;height:{size}px">
-  <img src="woman.svg" alt="Portrait of a woman" style="position:absolute;inset:0;width:{size}px;height:{size}px;clip-path:inset(0 0 0 {x}px);filter:saturate(1.15) contrast(1.05)">
-  <div style="position:absolute;top:0;bottom:0;left:{x - 1}px;width:2px;background:var(--ink)"></div>
+    switch = ''.join(f'<button class="{"on" if i == "Compare" else ""}">{i}</button>' for i in ('Compare', 'Game', 'Diff'))
+    return f'''<div style="position:relative;width:{vw}px;height:{vh}px">
+<div style="position:absolute;left:{x0}px;top:{y0}px;width:{dw}px;height:{dh}px">
+  <img src="{src}" alt="" style="position:absolute;inset:0;width:{dw}px;height:{dh}px">
+  <img src="{src}" alt="{art['name']}" style="position:absolute;inset:0;width:{dw}px;height:{dh}px;clip-path:inset(0 0 0 {x}px);filter:saturate(1.15) contrast(1.05)">
+  <div style="position:absolute;top:0;bottom:0;left:{x - 1}px;width:2px;background:var(--ink);mix-blend-mode:difference"></div>
   <div style="position:absolute;top:50%;left:{x}px;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:var(--ink)"></div>
   {t}
+  <div class="seg on-art" style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%)">{switch}</div>
+</div>
 </div>'''
-
-
-def views(style):
-    items = ('Compare', 'Game', 'Diff')
-    return f'<div class="seg on-art" style="position:absolute;{style}">' + ''.join(
-        f'<button class="{"on" if i == "Compare" else ""}">{i}</button>' for i in items) + '</div>'
 
 
 def prow(label, value, chev=True, small=''):
@@ -95,6 +114,7 @@ def prow(label, value, chev=True, small=''):
 SETTINGS3 = prow('Strokes', 'Full width') + prow('Gradients', 'Bands, step 12') + prow('Scale', '1')
 RESULT = '<p class="result"><b>124 shapes</b> and 4,816 vertices.<br>0.4% different from your SVG.</p>'
 COPY = '<div style="display:flex;flex-direction:column;align-items:center;gap:14px"><button class="primary">Copy LevelXML</button><button class="quiet">Download file</button></div>'
+OPEN = '<button class="quiet" style="font-size:14px">Open another SVG</button>'
 
 # Small pictures of what each option does, for concept 4.
 BLOB = 'M14 44C6 30 16 10 38 12s44-2 48 18-10 26-36 24S20 56 14 44z'
@@ -120,55 +140,56 @@ def pics(label, items):
     return f'<div style="display:flex;flex-direction:column;gap:16px"><span class="h">{label}</span><div class="pics">{inner}</div></div>'
 
 
-OPEN = '<button class="quiet" style="font-size:14px">Open another SVG</button>'
-TITLE = '<span style="font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.1">woman.svg</span>'
+def stack(label, value, chev=True):
+    c = CHEV if chev else ''
+    return f'<div style="display:flex;flex-direction:column;gap:4px"><span class="h">{label}</span><b style="display:inline-flex;align-items:center;font-weight:500;font-size:15px">{value}{c}</b></div>'
 
-# 0 The first screen: before a file, the page asks for one thing.
-v0 = f'''<div class="board">
-<span class="wordmark" style="position:absolute;top:40px;left:48px">svg2hw</span>
-<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center">
-  <h3 style="margin:0;font-size:84px;font-weight:600;letter-spacing:-.045em;line-height:.95">Drop an SVG<br><span style="color:var(--faint)">anywhere.</span></h3>
-  <p class="result" style="font-size:18px;max-width:520px">It becomes shapes you paste straight into the Happy Wheels level editor.</p>
-  <button class="primary" style="width:auto;padding:0 32px;margin-top:12px">Choose a file</button>
-</div>
-</div>'''
-why0 = [('One thing to do', 'Before a file, there is nothing to set or check, so the page only asks for the file.'),
-        ('The whole page is the target', 'Dropping works anywhere, so there is no box to aim at, and no border to draw.'),
-        ('Same after it loads', 'Dropping another file later replaces the drawing. That is the whole file handling.')]
 
-# 1 Buy box: like a product page, the column is one block, centered, that ends in Copy.
-v1 = f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
-<section style="position:relative">{compare(960)}{views('left:50%;bottom:28px;transform:translateX(-50%)')}</section>
-<aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 56px">
+def col_header():
+    return f'<div style="position:absolute;top:40px;left:56px;right:48px;display:flex;justify-content:space-between;align-items:baseline"><span class="wordmark">svg2hw</span>{OPEN}</div>'
+
+
+def buy_box(art):
+    title = f'<span style="font-size:34px;font-weight:600;letter-spacing:-.03em;line-height:1.1">{art["name"]}</span>'
+    return f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
+<section>{viewer(960, 960, art)}</section>
+<aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 48px 0 56px">
   <span class="wordmark" style="position:absolute;top:40px;left:56px">svg2hw</span>
-  <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">{TITLE}{OPEN}</div>
+  <div style="display:flex;flex-direction:column;gap:12px;align-items:flex-start">{title}{OPEN}</div>
   <p class="result" style="margin-top:28px"><b>124 shapes</b> and 4,816 vertices.<br>0.4% different from your SVG.</p>
   <div style="margin-top:36px">{SETTINGS3}</div>
   <button class="quiet" style="margin-top:6px;font-size:14px">More settings</button>
   <div style="margin-top:40px">{COPY}</div>
 </aside>
 </div>'''
-why1 = [('One block, one ending', 'Name, result, the three settings, Copy. It reads top to bottom like a product page and ends on the action.'),
-        ('Centered, not stretched', 'The block sits in the middle of the column, so there is no gap between the settings and Copy.'),
-        ('One file at a time', 'The name is the title. Open another SVG, or a drop anywhere, replaces it.')]
-
-# 2 Mirror: left of the line is your SVG, right of it is the game version with its settings and Copy.
-def stack(label, value):
-    return f'<div style="display:flex;flex-direction:column;gap:4px"><span class="h">{label}</span><b style="display:inline-flex;align-items:center;font-weight:500;font-size:15px">{value}{CHEV}</b></div>'
 
 
-v2 = f'''<div class="board" style="display:grid;grid-template-columns:1fr 960px 1fr">
+def buy_box_band(art):
+    """Buy box for a drawing wider than the space beside the column: the controls become a band below."""
+    title = f'<span style="font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.1">{art["name"]}</span>'
+    return f'''<div class="board" style="display:flex;flex-direction:column">
+<section>{viewer(1440, 720, art)}</section>
+<div style="flex:1;display:grid;grid-template-columns:auto 1fr auto 300px;gap:56px;align-items:center;padding:0 56px">
+  <span class="wordmark">svg2hw</span>
+  <div style="display:flex;flex-direction:column;gap:10px;align-items:flex-start">
+    <div style="display:flex;align-items:baseline;gap:20px">{title}{OPEN}</div>
+    <p class="result"><b>124 shapes</b>, 0.4% different from your SVG.</p>
+  </div>
+  <div style="display:flex;gap:44px;align-items:flex-end">{stack('Strokes', 'Full width')}{stack('Gradients', 'Bands, step 12')}{stack('Scale', '1')}<button class="quiet" style="font-size:14px">More</button></div>
+  {COPY}
+</div>
+</div>'''
+
+
+def mirror(art):
+    return f'''<div class="board" style="display:grid;grid-template-columns:1fr 960px 1fr">
 <aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 32px 0 40px">
   <span class="wordmark" style="position:absolute;top:40px;left:40px">svg2hw</span>
   <span style="font-size:24px;font-weight:600;letter-spacing:-.02em">Your SVG</span>
-  <div style="margin-top:28px;display:flex;flex-direction:column;gap:18px">
-    <div style="display:flex;flex-direction:column;gap:4px"><span class="h">File</span><b style="font-weight:500;font-size:15px">woman.svg</b></div>
-    <div style="display:flex;flex-direction:column;gap:4px"><span class="h">Size</span><b style="font-weight:500;font-size:15px">300 by 300 mm</b></div>
-    <div style="display:flex;flex-direction:column;gap:4px"><span class="h">Paths</span><b style="font-weight:500;font-size:15px">297</b></div>
-  </div>
+  <div style="margin-top:28px;display:flex;flex-direction:column;gap:18px">{stack('File', art['name'], False)}{stack('Size', art['size'], False)}{stack('Paths', art['paths'], False)}</div>
   <div style="margin-top:32px">{OPEN}</div>
 </aside>
-<section style="position:relative">{compare(960, tags=False)}{views('left:50%;bottom:28px;transform:translateX(-50%)')}</section>
+<section>{viewer(960, 960, art, tags=False)}</section>
 <aside style="display:flex;flex-direction:column;justify-content:center;padding:0 40px 0 32px">
   <span style="font-size:24px;font-weight:600;letter-spacing:-.02em">In game</span>
   <div style="margin-top:28px;display:flex;flex-direction:column;gap:18px">{stack('Strokes', 'Full width')}{stack('Gradients', 'Bands, step 12')}{stack('Scale', '1')}</div>
@@ -177,17 +198,15 @@ v2 = f'''<div class="board" style="display:grid;grid-template-columns:1fr 960px 
   <button class="primary" style="margin-top:20px;height:48px;font-size:15px">Copy</button>
 </aside>
 </div>'''
-why2 = [('Left of the line is the input', 'Your SVG and what it is made of sit beside the half that shows it.'),
-        ('Right of the line is the output', 'The settings that shape the game version, the result and Copy sit beside the half that shows it.'),
-        ('Both sides start level', 'Each side is one centered block with a heading at the same height, so the screen is symmetric around the line.')]
 
-# 3 Result first: the column opens with how close it came out, then every setting, then Copy.
-v3 = f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
-<section style="position:relative">{compare(960)}{views('left:50%;bottom:28px;transform:translateX(-50%)')}</section>
+
+def result_first(art):
+    return f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
+<section>{viewer(960, 960, art)}</section>
 <aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 48px 0 56px">
-  <div style="position:absolute;top:40px;left:56px;right:48px;display:flex;justify-content:space-between;align-items:baseline"><span class="wordmark">svg2hw</span>{OPEN}</div>
+  {col_header()}
   <div style="display:flex;flex-direction:column;gap:14px">
-    <span class="h">woman.svg</span>
+    <span class="h">{art['name']}</span>
     <span class="big">0.4%</span>
     <p class="result">different from your SVG, in <b>124 shapes</b><br>and 4,816 vertices.</p>
   </div>
@@ -198,15 +217,13 @@ v3 = f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr"
   <div style="margin-top:40px">{COPY}</div>
 </aside>
 </div>'''
-why3 = [('Lead with the answer', 'The first thing you want to know is how close it came out, so it is the biggest thing in the column.'),
-        ('Every setting, none hidden', 'The shape settings are open; Position and Output show their values in one line each and open on click.'),
-        ('The file is a caption', 'You came with one drawing, so its name is a small label over the result, and Open another sits by the wordmark.')]
 
-# 4 Show, don't name: settings are small pictures of what each choice does.
-v4 = f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
-<section style="position:relative">{compare(960)}{views('left:50%;bottom:28px;transform:translateX(-50%)')}</section>
+
+def show_dont_name(art):
+    return f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr">
+<section>{viewer(960, 960, art)}</section>
 <aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 48px 0 56px">
-  <div style="position:absolute;top:40px;left:56px;right:48px;display:flex;justify-content:space-between;align-items:baseline"><span class="wordmark">svg2hw</span>{OPEN}</div>
+  {col_header()}
   <div style="display:flex;flex-direction:column;gap:40px">
     {pics('Strokes', [('Full width', stroke_pic(5), True), ('1 px line', stroke_pic(1.2), False), ('None', stroke_pic(0), False)])}
     {pics('Gradients', [('Bands', bands_pic(), True), ('One color', average_pic(), False)])}
@@ -216,31 +233,29 @@ v4 = f'''<div class="board" style="display:grid;grid-template-columns:960px 1fr"
   <div style="margin-top:40px;display:flex;flex-direction:column;gap:24px">{RESULT}{COPY}</div>
 </aside>
 </div>'''
-why4 = [('Pictures instead of words', 'Each choice shows what it does to a shape: a thick outline, a thin one, none; bands or one flat color.'),
-        ('The choices fill the column', 'The pictures give the column its weight, so there is no gap between the settings and Copy.'),
-        ('Numbers stay as numbers', 'Color step and scale have no picture worth drawing, so they are plain rows under the pictures.')]
 
-boards = [
-    ('First screen', v0, why0),
-    ('Buy box', v1, why1),
-    ('Mirror', v2, why2),
-    ('Result first', v3, why3),
-    ('Show, don\'t name', v4, why4),
-]
+
+concepts = [('Buy box', buy_box), ('Mirror', mirror), ('Result first', result_first), ("Show, don't name", show_dont_name)]
+SCALE = .5
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet">'
 
 
-def why_html(items):
-    return '<div class="why">' + ''.join(f'<p><b>{t}</b>{d}</p>' for t, d in items) + '</div>'
+def shrunk(board, label):
+    return (f'<figure style="margin:0;display:flex;flex-direction:column;gap:12px"><figcaption class="h" style="font-size:15px">{label}</figcaption>'
+            f'<div style="width:{1440 * SCALE}px;height:{960 * SCALE}px;overflow:hidden"><div style="transform:scale({SCALE});transform-origin:0 0">{board}</div></div></figure>')
 
 
-sections = ''.join(
-    f'<section class="opt" id="o{i}"><h2>{i}. {t}</h2>{body}{why_html(why)}</section>'
-    for i, (t, body, why) in enumerate(boards))
+sections = ''
+for i, (title, make) in enumerate(concepts):
+    row = ''.join(shrunk(make(ARTS[k]), label) for k, label in [('square', 'Square, 1:1'), ('wide', 'Wide, 2:1'), ('tall', 'Tall, 2:3')])
+    if make is buy_box:
+        row += shrunk(buy_box_band(ARTS['wide']), 'Wide, 2:1, adapted: controls below')
+    sections += f'<section class="opt" id="o{i + 1}"><h2>{i + 1}. {title}</h2><div style="display:flex;gap:32px">{row}</div></section>'
+
 html = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 7</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 8</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw redesign, round 7</h1><p>One file at a time: most people drop one SVG, copy and leave. 0 is the first screen, shared by all. 1 to 4 are the page after the drop. The drawing bleeds edge to edge, only what sits on it gets a background, and every column is one block with no empty stretch.</p></header>
+<header><h1>svg2hw redesign, round 8: other drawings</h1><p>The four concepts from round 7, each with a square, a wide and a tall SVG, at half size. The drawing is fitted into its area; the labels and the view switch are pinned to the drawing's edges, so they stay on the picture. Wide drawings leave empty bands beside a column, so 1 also shows the fix: when the drawing is wider than the space beside the column, the controls move to a band below.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(html, encoding='utf8')
