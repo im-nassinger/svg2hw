@@ -196,7 +196,7 @@ for group, name, body, view, note, pad in LOGOS:
     n += 1
     fav = square_view(view, pad)
     smalls = ''.join(svg(body, fav, s) for s in (64, 32, 16))
-    sections += (f'<div class="card"><div class="small">{smalls}</div><div class="stage">{svg(body, view, 1.9, "em")}</div>'
+    sections += (f'<div class="card"><div class="small">{smalls}</div><div class="stage">{svg(body, (view[0] - pad, view[1] - pad, view[2] + 2 * pad, view[3] + 2 * pad), 1.9, "em")}</div>'
                  f'<div class="foot"><span class="num">{n}. {name}<small>{note}</small></span></div></div>')
 sections += '</div></section>'
 
