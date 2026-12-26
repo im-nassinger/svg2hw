@@ -3,6 +3,7 @@ import { CopyBar } from './CopyBar'
 import { FileActions } from './FileActions'
 import { SettingsList, type DrawingSize } from './SettingsList'
 import './SettingsPanel.css'
+import logoUrl from './svg2hw-logo.svg'
 
 type SettingsPanelProps = {
   /** null before a file is loaded: the settings show faint and Copy's place asks for a file. */
@@ -23,7 +24,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
   if (fileName === null) {
     return (
       <aside className="settings-panel">
-        <span className="wordmark">svg2hw</span>
+        <img className="logo" src={logoUrl} alt="svg2hw" width={36} height={36} />
         <div className="content">
           <span className="file-name none">No file yet</span>
           <div className="idle" inert>
@@ -37,7 +38,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
 
   return (
     <aside className="settings-panel">
-      <span className="wordmark">svg2hw</span>
+      <img className="logo" src={logoUrl} alt="svg2hw" width={36} height={36} />
       <div className="content">
         <button type="button" className="file-name" onClick={onOpenFile} title="Open another SVG">
           {fileName}

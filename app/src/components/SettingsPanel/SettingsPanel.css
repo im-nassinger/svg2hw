@@ -6,13 +6,10 @@
   min-height: 100vh;
   padding: 104px 48px 48px 56px;
 
-  > .wordmark {
+  > .logo {
     position: absolute;
-    top: 40px;
+    top: 36px;
     left: 56px;
-    font-size: 21px;
-    font-weight: 800;
-    letter-spacing: -0.03em;
   }
 
   > .content {
