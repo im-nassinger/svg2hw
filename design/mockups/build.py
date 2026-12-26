@@ -1,5 +1,8 @@
-"""Writes out/index.html: round 9 of the svg2hw redesign, the round 8 concepts with far less
-text, each with a square, a wide and a tall drawing, and More open.
+"""Writes out/index.html: round 10 of the svg2hw redesign: the round 9 concepts without labels
+on the pictures or settings groups, and a plain Copy LevelXML button.
+
+Round 9 feedback: the labels seem unnecessary; "Copy 124 shapes" is convoluted, it is not
+what the user copies.
 
 Round 8 feedback: all good, Show, don't name best, but too much unnecessary text.
 
@@ -125,14 +128,15 @@ def name_btn(art, size=30):
     return file_name(size).replace('{name}', art['name'])
 
 
-COPY = (f'<div style="display:flex;align-items:center;gap:12px"><button class="primary" style="flex:1">Copy 124 shapes</button>'
+COPY = (f'<div style="display:flex;align-items:center;gap:12px"><button class="primary" style="flex:1">Copy LevelXML</button>'
         f'<button title="Download" style="display:flex;align-items:center;justify-content:center;width:52px;height:52px;color:var(--mute)">{ICON_DOWN}</button></div>')
 MORE = '<button class="quiet" style="margin-top:6px;font-size:14px">More</button>'
 LESS = '<button class="quiet" style="margin-top:8px;font-size:14px">Less</button>'
 
 
 def grp(title, rows, first=False):
-    return f'<p class="h" style="margin:{0 if first else 18}px 0 2px">{title}</p>{rows}'
+    """A group of settings, set apart by space alone. The title is for reading the code, not shown."""
+    return f'<div style="margin-top:{0 if first else 24}px">{rows}</div>'
 
 
 SHAPE_ALL = (prow('Strokes', 'Full width') + prow('Stroke precision', '0.25 px', False) + prow('Gradients', 'Bands')
@@ -161,7 +165,7 @@ def flat_pic():
 
 
 def pics(items):
-    inner = ''.join(f'<button class="pic{" on" if on else ""}" title="{name}">{svg}{name}</button>' for name, svg, on in items)
+    inner = ''.join(f'<button class="pic{" on" if on else ""}" title="{name}" aria-label="{name}">{svg}</button>' for name, svg, on in items)
     return f'<div class="pics">{inner}</div>'
 
 
@@ -212,7 +216,7 @@ def buy_box_band(art, open_=False):
 
 def mirror(art, open_=False):
     if open_:
-        h = lambda t: f'<p class="h" style="margin:10px 0 -4px;color:var(--mute)">{t}</p>'
+        h = lambda t: '<div style="height:10px"></div>'
         settings = (f'<div style="display:flex;flex-direction:column;gap:12px">{h("Shape")}{stack("Strokes", "Full width")}{stack("Stroke precision", "0.25 px", False)}'
                     f'{stack("Gradients", "Bands")}{stack("Color step", "12", False)}{stack("Scale", "1", False)}{h("Position")}{stack("Placement", "Centered")}{stack("X, Y", "400, 5200", False)}'
                     f'{h("Output")}{stack("ID offset", "0", False)}{stack("Group, merge colors", "On, on", False)}</div>{LESS}')
@@ -236,7 +240,7 @@ def result_first(art, open_=False):
     rows = (prow('Strokes', 'Full width') + prow('Gradients', 'Bands') + prow('Color step', '12', False) + prow('Scale', '1', False)
             + prow('Position', 'Centered') + prow('Output', 'Merged'))
     inner = (f'<div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start">{name_btn(art, 15)}'
-             f'<span class="big">99.6%</span><span class="result">match</span></div>'
+             f'<span class="big">99.6%</span><span class="result">match with your SVG</span></div>'
              f'<div style="margin-top:44px">{rows}</div><div style="margin-top:40px">{COPY}</div>')
     return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner)}</div>'
 
@@ -276,9 +280,9 @@ for i, (title, make) in enumerate(order):
     sections += f'<section class="opt" id="o{i + 1}"><h2>{i + 1}. {title}</h2><div style="display:flex;flex-wrap:wrap;gap:40px 32px;width:{3 * 1440 * SCALE + 64}px">{row}</div></section>'
 
 html = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 9</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 10</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw redesign, round 9: less text</h1><p>Same concepts, a third of the words. The file name opens another SVG. Copy says how many shapes. The Diff tab says how far off it is. Download is an icon. No labels on the drawing.</p></header>
+<header><h1>svg2hw redesign, round 10</h1><p>No captions under the pictures and no headings over settings groups: space separates them. The button says what you copy, LevelXML. The Diff tab says how far off it is. The file name opens another SVG.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(html, encoding='utf8')

@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next session: the redesign mockups** ("The redesign mockup" below). Round 9 (less text) is
+- **Next session: the redesign mockups** ("The redesign mockup" below). Round 10 is
   waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
@@ -143,7 +143,7 @@ color-to-transparent fade).
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
 ## The redesign mockup (next)
-- Status: round 9 built, the user hasn't picked yet. `design/mockups/build.py` writes
+- Status: round 10 built, the user hasn't picked yet. `design/mockups/build.py` writes
   `out/index.html` (copies `woman.svg`, gitignored third-party art, as the drawing). Mockups only,
   nothing in `app/` changed yet.
 - What the user rejected, and why (keep it in mind):
@@ -192,6 +192,12 @@ color-to-transparent fade).
   that opens another SVG; Copy says "Copy 124 shapes"; the Diff tab shows the difference ("Diff
   0.4%"); Download is an icon beside Copy; "More" / "Less"; one-word picture captions (Full, Thin,
   None; Bands, Flat). Show, don't name is listed first.
+- Round 9 feedback: the labels seem unnecessary; "Copy 124 shapes" is convoluted (it is not what
+  the user copies).
+- Round 10: no captions under the setting pictures (names only as tooltips), no group headings when
+  More is open (space separates the groups), the button is "Copy LevelXML", the shape count is
+  gone. The difference stays on the Diff tab. Row labels (Color step, Scale...) stay, since the
+  values alone would be ambiguous.
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
