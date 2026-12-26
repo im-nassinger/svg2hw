@@ -1,10 +1,15 @@
 # Handoff
 
 ## TL;DR
-- **Next: the logo.** Mockup round 13 (`design/mockups/build.py`, served on http://localhost:5180/)
-  shows five marks: 1 Half and half (disc, smooth left, faceted right), 2 Half ring, 3 Vector
-  wheel (anchors and handles), 4 Low-poly wheel, 5 Curve to segments. Waiting for the user's pick,
-  then variations (color too). Then put it in the app: corner lockup and favicon.
+- **Next: the logo.** Mockup round 18 (`design/mockups/build.py`, http://localhost:5180/) shows 16
+  ideas inside the stacked capitals "SVG" over "2HW" in Martian Mono SemiExpanded ExtraBold (the
+  font the user liked most): vector path to straight-edged polygons, low-poly letters, a cart on
+  wheels, downhill, crash, editor selection box, dot grid, gradient bands, compare line. Waiting
+  for the pick. History: round 13 abstract marks "horrible"; round 14 liked lime 2, stacked, shape
+  set; round 15 to 17 narrowed to stacked monospaced capitals; round 17 "good but none impresses,
+  be more creative". `glyphs.json` holds the letter outlines (fontTools script, not in the repo:
+  smooth path, anchors, RDP-simplified straight-edged versions). Then put the logo in the app:
+  corner lockup and favicon.
 - The first screen is done (`a810239`): round 12 option 1, "Same layout, waiting". Before a file
   is loaded the normal layout shows: `ViewerArea` with `file === null` says "Drop an SVG here",
   `SettingsPanel` with `fileName === null` shows "No file yet", the settings faint and `inert`,
