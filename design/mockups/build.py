@@ -1,5 +1,8 @@
-"""Writes out/index.html: round 10 of the svg2hw redesign: the round 9 concepts without labels
-on the pictures or settings groups, and a plain Copy LevelXML button.
+"""Writes out/index.html: round 11 of the svg2hw redesign: every concept shows all settings as
+one even list (no More button), and Strokes and Gradients are rows of small icons.
+
+Round 10 feedback: remove the spacing left where the group labels were; drop the boards with a
+More button and show only all options; improve the strokes and gradients pictures.
 
 Round 9 feedback: the labels seem unnecessary; "Copy 124 shapes" is convoluted, it is not
 what the user copies.
@@ -130,64 +133,67 @@ def name_btn(art, size=30):
 
 COPY = (f'<div style="display:flex;align-items:center;gap:12px"><button class="primary" style="flex:1">Copy LevelXML</button>'
         f'<button title="Download" style="display:flex;align-items:center;justify-content:center;width:52px;height:52px;color:var(--mute)">{ICON_DOWN}</button></div>')
-MORE = '<button class="quiet" style="margin-top:6px;font-size:14px">More</button>'
-LESS = '<button class="quiet" style="margin-top:8px;font-size:14px">Less</button>'
 
 
-def grp(title, rows, first=False):
-    """A group of settings, set apart by space alone. The title is for reading the code, not shown."""
-    return f'<div style="margin-top:{0 if first else 24}px">{rows}</div>'
+ALL = [('Strokes', 'Full width', True), ('Stroke precision', '0.25 px', False), ('Gradients', 'Bands', True),
+       ('Color step', '12', False), ('Scale', '1', False), ('Placement', 'Centered', True), ('X', '400', False),
+       ('Y', '5200', False), ('ID offset', '0', False), ('Group', 'On', False), ('Merge colors', 'On', False)]
 
 
-SHAPE_ALL = (prow('Strokes', 'Full width') + prow('Stroke precision', '0.25 px', False) + prow('Gradients', 'Bands')
-             + prow('Color step', '12', False) + prow('Scale', '1', False))
-POSITION_ALL = prow('Placement', 'Centered') + prow('X, Y', '400, 5200', False)
-OUTPUT_ALL = prow('ID offset', '0', False) + prow('Group', 'On', False) + prow('Merge colors', 'On', False)
-SETTINGS3 = prow('Strokes', 'Full width') + prow('Gradients', 'Bands') + prow('Scale', '1', False)
-
-# Small pictures of what each option does.
-BLOB = 'M14 44C6 30 16 10 38 12s44-2 48 18-10 26-36 24S20 56 14 44z'
+def all_rows(skip=()):
+    return ''.join(prow(l, v, c) for l, v, c in ALL if l not in skip)
 
 
-def stroke_pic(width):
-    stroke = f' stroke="#f1ecf6" stroke-width="{width}"' if width else ''
-    return f'<svg viewBox="0 0 96 60"><path d="{BLOB}" fill="#5b7cff"{stroke}/></svg>'
+# Icons for the two settings that are easier to see than to read. One color, one line weight,
+# drawn on a 28 px grid; the chosen one is ink, the others muted.
+def icon(body, on, label):
+    color = 'var(--ink)' if on else 'rgba(154,147,166,.6)'
+    return (f'<button title="{label}" aria-label="{label}" aria-pressed="{str(on).lower()}" '
+            f'style="display:flex;align-items:center;justify-content:center;width:40px;height:40px;color:{color}">'
+            f'<svg viewBox="0 0 28 28" width="30" height="30">{body}</svg></button>')
 
 
-def bands_pic():
-    cols = ['#22306e', '#2c4796', '#3762bd', '#4a82d8', '#62a5ea', '#7cc8f5']
-    rects = ''.join(f'<rect x="{i * 16}" y="0" width="16.5" height="60" fill="{c}"/>' for i, c in enumerate(cols))
-    return f'<svg viewBox="0 0 96 60"><clipPath id="bc"><rect width="96" height="60" rx="10"/></clipPath><g clip-path="url(#bc)">{rects}</g></svg>'
+DISC = 'cx="14" cy="14" r="9"'
+STROKE_ICONS = (icon(f'<circle {DISC} fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="3.5"/>', True, 'Full width')
+                + icon(f'<circle {DISC} fill="currentColor" fill-opacity=".28" stroke="currentColor" stroke-width="1"/>', False, '1 px line')
+                + icon(f'<circle {DISC} fill="currentColor" fill-opacity=".28"/>', False, 'No strokes'))
+BANDS = ''.join(f'<rect x="{4 + i * 4}" y="5" width="4" height="18" fill="currentColor" fill-opacity="{.12 + i * .17:.2f}"/>' for i, _ in enumerate(range(5)))
+GRADIENT_ICONS = (icon(f'<clipPath id="g"><rect x="4" y="5" width="20" height="18" rx="4"/></clipPath><g clip-path="url(#g)">{BANDS}</g>', True, 'Bands')
+                  + icon('<rect x="4" y="5" width="20" height="18" rx="4" fill="currentColor" fill-opacity=".5"/>', False, 'One color'))
 
 
-def flat_pic():
-    return '<svg viewBox="0 0 96 60"><rect width="96" height="60" rx="10" fill="#4a7cc9"/></svg>'
+def icon_row(label, icons):
+    return f'<div class="prow"><span>{label}</span><div style="display:flex;gap:4px;margin-right:-6px">{icons}</div></div>'
 
 
-def pics(items):
-    inner = ''.join(f'<button class="pic{" on" if on else ""}" title="{name}" aria-label="{name}">{svg}</button>' for name, svg, on in items)
-    return f'<div class="pics">{inner}</div>'
-
-
-STROKE_PICS = pics([('Full', stroke_pic(5), True), ('Thin', stroke_pic(1.2), False), ('None', stroke_pic(0), False)])
-GRADIENT_PICS = pics([('Bands', bands_pic(), True), ('Flat', flat_pic(), False)])
+ICON_ROWS = icon_row('Strokes', STROKE_ICONS) + prow('Stroke precision', '0.25 px', False) + icon_row('Gradients', GRADIENT_ICONS)
 
 
 def wordmark(left=56):
     return f'<span class="wordmark" style="position:absolute;top:40px;left:{left}px">svg2hw</span>'
 
 
-def column(inner, open_=False, top=112):
-    just = 'flex-start' if open_ else 'center'
-    pad = f'{top}px' if open_ else '0'
-    return f'<aside style="position:relative;display:flex;flex-direction:column;justify-content:{just};padding:{pad} 48px 0 56px">{wordmark()}{inner}</aside>'
+def column(inner):
+    return f'<aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:40px 48px 0 56px">{wordmark()}{inner}</aside>'
 
 
-def buy_box(art, open_=False):
-    settings = (f'<div class="tight" style="margin-top:32px">{grp("Shape", SHAPE_ALL, True)}{grp("Position", POSITION_ALL)}{grp("Output", OUTPUT_ALL)}</div>{LESS}'
-                if open_ else f'<div style="margin-top:32px">{SETTINGS3}</div>{MORE}')
-    inner = f'{name_btn(art)}{settings}<div style="margin-top:36px">{COPY}</div>'
-    return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner, open_)}</div>'
+def board_with_column(art, inner):
+    return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner)}</div>'
+
+
+def buy_box(art):
+    return board_with_column(art, f'{name_btn(art)}<div class="tight" style="margin-top:28px">{all_rows()}</div><div style="margin-top:32px">{COPY}</div>')
+
+
+def show_dont_name(art):
+    rows = ICON_ROWS + all_rows(skip=('Strokes', 'Stroke precision', 'Gradients'))
+    return board_with_column(art, f'{name_btn(art)}<div class="tight" style="margin-top:28px">{rows}</div><div style="margin-top:32px">{COPY}</div>')
+
+
+def result_first(art):
+    head = (f'<div style="display:flex;flex-direction:column;gap:14px;align-items:flex-start">{name_btn(art, 15)}'
+            f'<span class="big">99.6%</span><span class="result">match with your SVG</span></div>')
+    return board_with_column(art, f'{head}<div class="tight" style="margin-top:32px">{all_rows()}</div><div style="margin-top:32px">{COPY}</div>')
 
 
 def stack(label, value, chev=True):
@@ -195,33 +201,22 @@ def stack(label, value, chev=True):
     return f'<div style="display:flex;flex-direction:column;gap:4px"><span class="h">{label}</span><b style="display:inline-flex;align-items:center;font-weight:500;font-size:15px">{value}{c}</b></div>'
 
 
-def buy_box_band(art, open_=False):
-    """Buy box for a drawing wider than the space beside the column: the controls become a band below."""
-    if open_:
-        g = lambda t, r: f'<div class="tight" style="width:280px">{grp(t, r, True)}</div>'
-        settings = '<button class="quiet" style="font-size:14px;color:var(--ink)">Less</button>'
-        below = f'<div style="display:flex;gap:72px;padding:0 56px 36px 192px">{g("Shape", SHAPE_ALL)}{g("Position", POSITION_ALL)}{g("Output", OUTPUT_ALL)}</div>'
-        vh = 560
-    else:
-        settings = f'<div style="display:flex;gap:44px;align-items:flex-end">{stack("Strokes", "Full width")}{stack("Gradients", "Bands")}{stack("Scale", "1", False)}<button class="quiet" style="font-size:14px">More</button></div>'
-        below, vh = '', 720
+def band(art):
+    """For a drawing wider than the space beside a column: the controls become a band below it."""
+    cols = [ALL[0:4], ALL[4:8], ALL[8:]]
+    groups = ''.join(f'<div class="tight" style="width:230px">{"".join(prow(l, v, c) for l, v, c in g)}</div>' for g in cols)
     return f'''<div class="board" style="display:flex;flex-direction:column">
-<section>{viewer(1440, vh, art)}</section>
-<div style="flex:1;display:grid;grid-template-columns:auto 1fr auto 320px;gap:56px;align-items:center;padding:0 56px;max-height:240px">
-  <span class="wordmark">svg2hw</span>{name_btn(art, 26)}{settings}{COPY}
+<section>{viewer(1440, 600, art)}</section>
+<div style="flex:1;display:grid;grid-template-columns:auto 1fr 260px;gap:56px;align-items:center;padding:0 56px">
+  <div style="display:flex;flex-direction:column;gap:14px;align-items:flex-start"><span class="wordmark">svg2hw</span>{name_btn(art, 26)}</div>
+  <div style="display:flex;gap:40px;justify-content:center">{groups}</div>
+  {COPY}
 </div>
-{below}
 </div>'''
 
 
-def mirror(art, open_=False):
-    if open_:
-        h = lambda t: '<div style="height:10px"></div>'
-        settings = (f'<div style="display:flex;flex-direction:column;gap:12px">{h("Shape")}{stack("Strokes", "Full width")}{stack("Stroke precision", "0.25 px", False)}'
-                    f'{stack("Gradients", "Bands")}{stack("Color step", "12", False)}{stack("Scale", "1", False)}{h("Position")}{stack("Placement", "Centered")}{stack("X, Y", "400, 5200", False)}'
-                    f'{h("Output")}{stack("ID offset", "0", False)}{stack("Group, merge colors", "On, on", False)}</div>{LESS}')
-    else:
-        settings = f'<div style="display:flex;flex-direction:column;gap:18px">{stack("Strokes", "Full width")}{stack("Gradients", "Bands")}{stack("Scale", "1", False)}</div>{MORE}'
+def mirror(art):
+    items = ''.join(stack(l, v, c) for l, v, c in ALL)
     return f'''<div class="board" style="display:grid;grid-template-columns:1fr 960px 1fr">
 <aside style="position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 32px 0 40px">
   {wordmark(40)}
@@ -230,30 +225,10 @@ def mirror(art, open_=False):
 </aside>
 <section>{viewer(960, 960, art)}</section>
 <aside style="display:flex;flex-direction:column;justify-content:center;padding:0 40px 0 32px">
-  {settings}
-  <button class="primary" style="margin-top:32px;height:48px;font-size:15px">Copy</button>
+  <div style="display:flex;flex-direction:column;gap:14px">{items}</div>
+  <button class="primary" style="margin-top:36px;height:48px;font-size:15px">Copy</button>
 </aside>
 </div>'''
-
-
-def result_first(art, open_=False):
-    rows = (prow('Strokes', 'Full width') + prow('Gradients', 'Bands') + prow('Color step', '12', False) + prow('Scale', '1', False)
-            + prow('Position', 'Centered') + prow('Output', 'Merged'))
-    inner = (f'<div style="display:flex;flex-direction:column;gap:16px;align-items:flex-start">{name_btn(art, 15)}'
-             f'<span class="big">99.6%</span><span class="result">match with your SVG</span></div>'
-             f'<div style="margin-top:44px">{rows}</div><div style="margin-top:40px">{COPY}</div>')
-    return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner)}</div>'
-
-
-def show_dont_name(art, open_=False):
-    if open_:
-        rows = (f'<div class="tight" style="margin-top:28px">{prow("Color step", "12", False)}{prow("Scale", "1", False)}{prow("Stroke precision", "0.25 px", False)}'
-                f'{grp("Position", POSITION_ALL)}{grp("Output", OUTPUT_ALL)}</div>{LESS}')
-    else:
-        rows = f'<div style="margin-top:28px">{prow("Color step", "12", False)}{prow("Scale", "1", False)}</div>{MORE}'
-    inner = (f'{name_btn(art)}<div style="margin-top:40px;display:flex;flex-direction:column;gap:28px">{STROKE_PICS}{GRADIENT_PICS}</div>'
-             f'{rows}<div style="margin-top:36px">{COPY}</div>')
-    return f'<div class="board" style="display:grid;grid-template-columns:960px 1fr"><section>{viewer(960, 960, art)}</section>{column(inner, open_, 104)}</div>'
 
 
 concepts = [('Buy box', buy_box), ('Mirror', mirror), ('Result first', result_first), ("Show, don't name", show_dont_name)]
@@ -272,17 +247,13 @@ sections = ''
 for i, (title, make) in enumerate(order):
     row = ''.join(shrunk(make(ARTS[k]), label) for k, label in [('square', 'Square, 1:1'), ('wide', 'Wide, 2:1'), ('tall', 'Tall, 2:3')])
     if make is buy_box:
-        row += shrunk(buy_box_band(ARTS['wide']), 'Wide, 2:1, controls below')
-        row += shrunk(buy_box(ARTS['square'], True), 'More open')
-        row += shrunk(buy_box_band(ARTS['wide'], True), 'Wide, controls below, more open')
-    elif make is not result_first:
-        row += shrunk(make(ARTS['square'], True), 'More open')
+        row += shrunk(band(ARTS['wide']), 'Wide, 2:1, controls below')
     sections += f'<section class="opt" id="o{i + 1}"><h2>{i + 1}. {title}</h2><div style="display:flex;flex-wrap:wrap;gap:40px 32px;width:{3 * 1440 * SCALE + 64}px">{row}</div></section>'
 
 html = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 10</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign, round 11</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw redesign, round 10</h1><p>No captions under the pictures and no headings over settings groups: space separates them. The button says what you copy, LevelXML. The Diff tab says how far off it is. The file name opens another SVG.</p></header>
+<header><h1>svg2hw redesign, round 11</h1><p>All settings, always, as one even list. Strokes and Gradients are rows like the others, with small one-color icons instead of pictures. Each concept with a square, a wide and a tall SVG.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(html, encoding='utf8')

@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next session: the redesign mockups** ("The redesign mockup" below). Round 10 is
+- **Next session: the redesign mockups** ("The redesign mockup" below). Round 11 is
   waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
@@ -143,7 +143,7 @@ color-to-transparent fade).
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
 ## The redesign mockup (next)
-- Status: round 10 built, the user hasn't picked yet. `design/mockups/build.py` writes
+- Status: round 11 built, the user hasn't picked yet. `design/mockups/build.py` writes
   `out/index.html` (copies `woman.svg`, gitignored third-party art, as the drawing). Mockups only,
   nothing in `app/` changed yet.
 - What the user rejected, and why (keep it in mind):
@@ -198,6 +198,13 @@ color-to-transparent fade).
   More is open (space separates the groups), the button is "Copy LevelXML", the shape count is
   gone. The difference stays on the Diff tab. Row labels (Color step, Scale...) stay, since the
   values alone would be ambiguous.
+- Round 10 feedback: remove the spacing left where the group labels were; drop every board with a
+  More button and show only all options; improve the strokes and gradients pictures.
+- Round 11: all 11 settings always visible as one even list (Strokes, Stroke precision, Gradients,
+  Color step, Scale, Placement, X, Y, ID offset, Group, Merge colors). In Show, don't name, Strokes
+  and Gradients are rows with small one-color icons (disc with thick / thin / no ring; banded /
+  flat square), chosen one in ink. Buy box also shows the wide band with the settings in three
+  columns.
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
