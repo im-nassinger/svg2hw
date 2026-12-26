@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next session: the redesign mockups** ("The redesign mockup" below). Round 5 (5 mixes) is
+- **Next session: the redesign mockups** ("The redesign mockup" below). Round 6 (4 concepts) is
   waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
@@ -143,7 +143,7 @@ color-to-transparent fade).
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
 ## The redesign mockup (next)
-- Status: round 5 built, the user hasn't picked yet. `design/mockups/build.py` writes
+- Status: round 6 built, the user hasn't picked yet. `design/mockups/build.py` writes
   `out/index.html` (copies `woman.svg`, gitignored third-party art, as the drawing). Mockups only,
   nothing in `app/` changed yet.
 - What the user rejected, and why (keep it in mind):
@@ -163,6 +163,13 @@ color-to-transparent fade).
   1 Column and compare; 2 Floating column (the column as one inset sheet); 3 Quiet column with an
   Adjust sheet holding every setting; 4 Floating everything (file chip, view switch, compact column);
   5 Column with folded sections (Shape open, Position and Output show their values).
+- Round 5 feedback: "just merged all 3 into one". 3 and 1 left a lot of empty space in the column;
+  1 had an unnecessary background (floating bits over plain page).
+- Round 6 rules: the drawing bleeds (full board height, no frame); only what sits on the drawing gets
+  a background; the column holds content that earns its height. Concepts: 1 Edge to edge (file
+  thumbnails, settings, result and Copy); 2 Mirror (left of the line: your SVG and files; right: in
+  game, settings, Copy); 3 Result first (big 0.4%, files as a strip floating on the drawing);
+  4 Show, don't name (settings as small pictures of each choice).
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
