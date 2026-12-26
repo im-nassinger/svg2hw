@@ -1,36 +1,23 @@
 # Handoff
 
 ## TL;DR
-- **Next session: improve the first screen** (what shows before an SVG is loaded). The user doesn't
-  like how it looks and gave no details yet. Ask what bothers them, then follow their usual process:
-  about 5 clearly different numbered options on a local page, they pick, then variations.
-- The redesign (concept 1, "Show, don't name", from mockup round 11) is built in `app/` and committed
-  (`3fa98bb`). The user hasn't tried the loaded-file screen in a real browser yet: ask them to load
+- **Next: the logo.** Mockup round 13 (`design/mockups/build.py`, served on http://localhost:5180/)
+  shows five marks: 1 Half and half (disc, smooth left, faceted right), 2 Half ring, 3 Vector
+  wheel (anchors and handles), 4 Low-poly wheel, 5 Curve to segments. Waiting for the user's pick,
+  then variations (color too). Then put it in the app: corner lockup and favicon.
+- The first screen is done (`a810239`): round 12 option 1, "Same layout, waiting". Before a file
+  is loaded the normal layout shows: `ViewerArea` with `file === null` says "Drop an SVG here",
+  `SettingsPanel` with `fileName === null` shows "No file yet", the settings faint and `inert`,
+  and `FileActions` (Choose a file, Try an example) in Copy's place. `FirstScreen` is gone.
+- The user still hasn't tried the loaded-file screen in a real browser: ask them to load
   `design/mockups/woman.svg`, `test-svgs/city.svg` and `design/mockups/vase.svg`.
 - Check: `cd app && npm test && npx tsc -b && npx oxlint src` (113 tests pass), plus `npm run build`.
-- Keep committing each finished change right away, without asking (hard rule in the working-with-me
-  skill). Push only when asked.
+- Keep committing each finished change right away, without asking. Push only when asked.
 - **Never use Claude artifacts** for previews or mockups: serve a local page and open the localhost
   URL in the default browser (`Start-Process "http://localhost:<port>/"`).
 - Repo is public: `woman.svg` and `vase.svg` are third-party art, gitignored, never commit them.
-
-## The first screen (next)
-- Code: `app/src/components/FirstScreen/` (`FirstScreen.tsx`, `FirstScreen.css`). `App.tsx` shows
-  it while no file is loaded; props `onChooseFile` (opens the file picker) and `onExample` (loads
-  `src/example.ts` as `example.svg`). Dropping a file anywhere works on this screen too (`DropHint`
-  covers the page while dragging).
-- What it looks like now: wordmark "svg2hw" top left; centered big headline "Drop an SVG" with
-  "anywhere." in the faint color under it; one line "It becomes shapes you paste straight into the
-  Happy Wheels level editor." (wraps at 1440 px, leaving "editor." alone on the second line); a lime
-  "Choose a file" pill; a small "Try an example" link. Everything else is the empty page background.
-  It came from mockup round 7's "First screen" board, which the user never commented on directly.
-- Things worth trying as options (my ideas, not asked for): show what the tool does (a drawing, or the
-  before/after line on the example) instead of an empty page; make the example the main path; keep
-  the same layout as the loaded screen (drawing area left, column right) so loading a file doesn't
-  jump; less text.
-- Mockups: `design/mockups/build.py` writes `out/index.html` (`python build.py`, then
-  `python -m http.server 5180` in `out/`, open http://localhost:5180/). Rewrite it for first-screen
-  options. A server on 5180 may still be running from last session.
+- Mockups: `python design/mockups/build.py` writes `out/index.html`; each round rewrites the
+  script (older rounds are in git history).
 
 ## Design rules the user set (keep them)
 - Portfolio look (nassinger.com, source `~/projects/portfolio`, tokens in
@@ -87,7 +74,7 @@
   - Older scripts (`check.ts`, `zoom.ts`, `ui.ts`, `busy.ts`, `mergeui.ts`) still use the old UI's
     selectors (`.viewer-toolbar .readout`, `input[type=file]`, `.stat`) and need updating before use.
     `build.ts`, `inspect.ts`, `profile.ts`, `peritem.ts`, `hashes.ts` don't touch the UI.
-- New selectors: `.first-screen .choose`, `.file-name`, `.view-switch .amount` (the diff %),
+- New selectors: `.file-actions .choose`, `.file-name`, `.view-switch .amount` (the diff %),
   `input[aria-label="Width"]` (each number field has its row label as aria-label),
   `.compare-line .handle`, `.warnings li`. Number fields select their text on focus.
 
