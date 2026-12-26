@@ -13,6 +13,8 @@ type LevelViewerProps = {
   /** Changes when another file is loaded: the view fits the new drawing. */
   documentKey: string
   onMismatch?: (ratio: number | null) => void
+  /** A newer conversion is running; the view still shows this one. */
+  converting?: boolean
 }
 
 const WHEEL_ZOOM_STEP = 1.0015
@@ -27,7 +29,7 @@ function isTyping(target: EventTarget | null) {
  * same view. Wheel zooms, drag pans, double click fits.
  * Keys: G game, S source, D diff, H handles, F fit.
  */
-export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMismatch }: LevelViewerProps) {
+export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMismatch, converting = false }: LevelViewerProps) {
   const frame = useRef<HTMLDivElement>(null)
   const gameLayer = useRef<HTMLDivElement>(null)
   const overlayCanvas = useRef<HTMLCanvasElement>(null)
@@ -123,6 +125,11 @@ export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMisma
       >
         <canvas ref={overlayCanvas} className="layer" hidden={!overlayVisible} aria-label="Source or difference" />
         <div ref={gameLayer} className="layer" />
+        {converting && (
+          <p className="converting" role="status">
+            Converting
+          </p>
+        )}
       </div>
       {model.problems.length > 0 && (
         <ul className="problems">

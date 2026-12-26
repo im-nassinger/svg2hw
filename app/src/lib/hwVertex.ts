@@ -26,3 +26,18 @@ export function cyclicVertices(segs: Seg[]): HwVertex[] {
 export function straightVertices(points: Pt[]): HwVertex[] {
   return points.map((p) => ({ p, hin: ZERO, hout: ZERO }))
 }
+
+/** The inverse of cyclicVertices: vertex k and k + 1 bound segment k; zero handles on both ends make a line. */
+export function segmentsOfLoop(vertices: HwVertex[]): Seg[] {
+  return vertices.map((vertex, index) => {
+    const next = vertices[(index + 1) % vertices.length]
+    const straight = isZero(vertex.hout) && isZero(next.hin)
+    if (straight) return { p0: vertex.p, p1: next.p }
+    return {
+      p0: vertex.p,
+      p1: next.p,
+      c1: { x: vertex.p.x + vertex.hout.x, y: vertex.p.y + vertex.hout.y },
+      c2: { x: next.p.x + next.hin.x, y: next.p.y + next.hin.y },
+    }
+  })
+}

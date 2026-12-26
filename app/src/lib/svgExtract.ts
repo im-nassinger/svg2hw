@@ -9,7 +9,9 @@
  */
 import { parseColor, type Rgba } from './color'
 import { IDENTITY, multiply, transformSubpaths, type Matrix, type Subpath } from './geom'
+import { averageStopColor, type Gradient } from './gradient'
 import { parsePath, shapeToPathData } from './pathParser'
+import { readGradient, readStops, type GradientReader, type PaintTarget } from './svgGradient'
 import { parseTransform } from './transform'
 
 export type FillRule = 'nonzero' | 'evenodd'
@@ -37,11 +39,20 @@ export interface StrokeStyle {
   transform: Matrix
 }
 
+/** Absolute subpaths the fill is cut to (from a mask). */
+export type ClipShape = {
+  subpaths: Subpath[]
+  fillRule: FillRule
+}
+
 export interface ArtSource {
   /** Absolute subpaths (transforms baked in), used for the fill. */
   subpaths: Subpath[]
-  /** Fill color; alpha already includes fill-opacity. null = no fill. */
+  /** Fill color; alpha already includes fill-opacity. null = no fill. For a gradient: the average of its stops. */
   fill: Rgba | null
+  /** The fill's gradient, when it has one; `fill` is then its average. */
+  fillGradient: Gradient | null
+  clip: ClipShape | null
   fillRule: FillRule
   stroke: StrokeStyle | null
   /** Product of element + ancestor `opacity`. */
@@ -227,6 +238,65 @@ function strokeStyle(paint: Rgba, ctx: StyleCtx, localSubpaths: Subpath[], trans
   }
 }
 
+type MaskEffect = {
+  clip: ClipShape
+  /** The mask's average value, 0..1. */
+  value: number
+  /** When the mask shape has a gradient: its stops' alpha is the mask value. */
+  gradient: Gradient | null
+}
+
+type MaskShape = {
+  element: Element
+  transform: Matrix
+  ctx: StyleCtx
+  opacity: number
+}
+
+function paintUrl(value: string) {
+  const match = /^url\(\s*['"]?#([^'")]+)['"]?\s*\)\s*(.*)$/.exec(value)
+  if (!match) return null
+  return { id: match[1], fallback: match[2] }
+}
+
+/** Luminance mask value of a color: sRGB luminance times alpha. */
+function maskValue(color: Rgba) {
+  const red = ((color.rgb >> 16) & 255) / 255
+  const green = ((color.rgb >> 8) & 255) / 255
+  const blue = (color.rgb & 255) / 255
+  const luminance = 0.2125 * red + 0.7154 * green + 0.0721 * blue
+  return luminance * color.alpha
+}
+
+function applyMask(mask: MaskEffect, fill: Rgba | null, fillGradient: Gradient | null) {
+  if (!fill) return { fill, fillGradient }
+  if (fillGradient) {
+    // Two gradients can't be banded at once: the mask's average is used.
+    const stops = fillGradient.stops.map((stop) => ({
+      offset: stop.offset,
+      color: { rgb: stop.color.rgb, alpha: stop.color.alpha * mask.value },
+    }))
+    return { fill: averageStopColor(stops), fillGradient: { ...fillGradient, stops } }
+  }
+  if (mask.gradient) {
+    const stops = mask.gradient.stops.map((stop) => ({
+      offset: stop.offset,
+      color: { rgb: fill.rgb, alpha: fill.alpha * stop.color.alpha },
+    }))
+    return { fill: averageStopColor(stops), fillGradient: { ...mask.gradient, stops } }
+  }
+  return { fill: { rgb: fill.rgb, alpha: fill.alpha * mask.value }, fillGradient: null }
+}
+
+function viewportSize(root: Element) {
+  const box = (root.getAttribute('viewBox') ?? '').split(/[\s,]+/).filter(Boolean).map(Number)
+  const hasBox = box.length === 4 && box.every(Number.isFinite) && box[2] > 0 && box[3] > 0
+  if (hasBox) return { width: box[2], height: box[3] }
+  const width = parseLength(root.getAttribute('width')) ?? 300
+  const height = parseLength(root.getAttribute('height')) ?? 150
+  return { width, height }
+}
+
 export interface ExtractOptions {
   /** Resolve styles with getComputedStyle (full CSS cascade). Default: true when a DOM is available. */
   computedStyles?: boolean
@@ -293,18 +363,30 @@ export function extractSvg(svgText: string, options: ExtractOptions = {}): Extra
     return ctx
   }
 
-  function paint(value: string, ctx: StyleCtx, opacityProp: string): Rgba | null {
+  const gradientReader: GradientReader = {
+    byId,
+    computedStopValue: (stop, property) => {
+      const cs = computed(stop)
+      if (!cs) return null
+      const value = cs.getPropertyValue(property)
+      if (!value) return null
+      return value.trim()
+    },
+    viewport: viewportSize(root),
+  }
+
+  function paint(value: string, ctx: StyleCtx, opacityProp: string, kind: 'fill' | 'stroke'): Rgba | null {
     const v = value.trim()
     if (v === 'none' || v === '') return null
     const op = parseOpacity(opacityProp)
-    const url = /^url\(\s*['"]?#([^'")]+)['"]?\s*\)\s*(.*)$/.exec(v)
+    const url = paintUrl(v)
     if (url) {
-      const avg = gradientAverage(url[1])
-      if (avg) {
-        note('Gradients were replaced by their average color')
-        return { rgb: avg.rgb, alpha: avg.alpha * op }
+      const stops = readStops(url.id, gradientReader, op)
+      if (stops?.length) {
+        if (kind === 'stroke') note('Gradient strokes were replaced by their average color')
+        return averageStopColor(stops)
       }
-      const fb = url[2] ? parseColor(url[2]) : null
+      const fb = url.fallback ? parseColor(url.fallback) : null
       if (fb) return { rgb: fb.rgb, alpha: fb.alpha * op }
       note('Unsupported paint servers (patterns) were drawn black')
       return { rgb: 0, alpha: op }
@@ -314,32 +396,76 @@ export function extractSvg(svgText: string, options: ExtractOptions = {}): Extra
     return { rgb: c.rgb, alpha: c.alpha * op }
   }
 
-  function gradientAverage(id: string, depth = 0): Rgba | null {
-    const g = byId(id)
-    if (!g || depth > 8) return null
-    if (g.localName !== 'linearGradient' && g.localName !== 'radialGradient') return null
-    const stops = Array.from(g.children).filter((c) => c.localName === 'stop')
-    if (!stops.length) {
-      const href = g.getAttribute('href') ?? g.getAttributeNS(XLINK, 'href')
-      return href?.startsWith('#') ? gradientAverage(href.slice(1), depth + 1) : null
+  function fillGradientOf(value: string, opacityProp: string, target: PaintTarget): Gradient | null {
+    const url = paintUrl(value.trim())
+    if (!url) return null
+    return readGradient(url.id, gradientReader, target, parseOpacity(opacityProp))
+  }
+
+  /**
+   * A mask holding one filled shape: the masked element is cut to that shape,
+   * and its opacity is multiplied by the shape's luminance times alpha (a
+   * gradient there becomes an opacity gradient). Anything else is ignored.
+   */
+  function readMask(id: string, local: Matrix): MaskEffect | null {
+    const mask = byId(id)
+    if (!mask || mask.localName !== 'mask') return null
+    if (mask.getAttribute('maskContentUnits') === 'objectBoundingBox') {
+      note('Ignored masks with maskContentUnits="objectBoundingBox"')
+      return null
     }
-    let r = 0, gg = 0, b = 0, a = 0
-    for (const s of stops) {
-      const cs = computed(s)
-      const col = parseColor((cs?.getPropertyValue('stop-color') || own(s, 'stop-color')) ?? 'black') ?? { rgb: 0, alpha: 1 }
-      const so = parseFloat((cs?.getPropertyValue('stop-opacity') || own(s, 'stop-opacity')) ?? '1')
-      r += (col.rgb >> 16) & 255
-      gg += (col.rgb >> 8) & 255
-      b += col.rgb & 255
-      a += col.alpha * (Number.isFinite(so) ? so : 1)
+    const found = maskShapes(mask, local, ROOT_CTX)
+    if (found.length !== 1) {
+      note('Ignored masks that hold more than one shape')
+      return null
     }
-    const n = stops.length
-    return { rgb: (Math.round(r / n) << 16) | (Math.round(gg / n) << 8) | Math.round(b / n), alpha: a / n }
+    const { element, transform, ctx, opacity } = found[0]
+    const { subpaths } = parsePath(geometryData(element))
+    if (!subpaths.length) return null
+    const clip: ClipShape = {
+      subpaths: transformSubpaths(subpaths, transform),
+      fillRule: ctx['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero',
+    }
+    const fill = paint(ctx.fill, ctx, ctx['fill-opacity'], 'fill')
+    if (!fill) return { clip, value: 0, gradient: null }
+
+    const gradient = fillGradientOf(ctx.fill, ctx['fill-opacity'], { localSubpaths: subpaths, transform })
+    if (!gradient) return { clip, value: maskValue(fill) * opacity, gradient: null }
+    const stops = gradient.stops.map((stop) => ({
+      offset: stop.offset,
+      color: { rgb: 0xffffff, alpha: maskValue(stop.color) * opacity },
+    }))
+    const average = averageStopColor(stops)
+    return { clip, value: average.alpha, gradient: { ...gradient, stops } }
+  }
+
+  function maskShapes(parent: Element, m: Matrix, parentCtx: StyleCtx): MaskShape[] {
+    const found: MaskShape[] = []
+    for (const child of Array.from(parent.children)) {
+      const tag = child.localName
+      if (SKIP.has(tag) && tag !== 'mask') continue
+      const ctx = resolveCtx(child, parentCtx, true)
+      const local = multiply(m, parseTransform(child.getAttribute('transform')))
+      const cs = computed(child)
+      const opacity = parseOpacity(cs ? cs.getPropertyValue('opacity') : own(child, 'opacity'))
+      if (GEOMETRY.has(tag)) {
+        found.push({ element: child, transform: local, ctx, opacity })
+        continue
+      }
+      for (const inner of maskShapes(child, local, ctx)) found.push({ ...inner, opacity: inner.opacity * opacity })
+    }
+    return found
+  }
+
+  function maskReference(el: Element, cs: CSSStyleDeclaration | null) {
+    const value = own(el, 'mask') ?? cs?.getPropertyValue('mask-image') ?? null
+    if (!value || value === 'none') return null
+    return paintUrl(value.trim())?.id ?? null
   }
 
   const items: ArtSource[] = []
 
-  function walk(el: Element, m: Matrix, parentCtx: StyleCtx, parentOpacity: number, viaUse: boolean, depth: number) {
+  function walk(el: Element, m: Matrix, parentCtx: StyleCtx, parentOpacity: number, viaUse: boolean, depth: number, parentMask: MaskEffect | null) {
     if (depth > 64) return
     const tag = el.localName
     if (SKIP.has(tag) || SKIP.has(el.tagName)) return
@@ -355,19 +481,32 @@ export function extractSvg(svgText: string, options: ExtractOptions = {}): Extra
     const ctx = resolveCtx(el, parentCtx, !viaUse)
     const opacity = parentOpacity * parseOpacity(cs ? cs.getPropertyValue('opacity') : own(el, 'opacity'))
     const local = multiply(m, parseTransform(el.getAttribute('transform')))
+    const maskId = maskReference(el, cs)
+    let mask = parentMask
+    if (maskId) mask = readMask(maskId, local) ?? parentMask
 
     if (GEOMETRY.has(tag)) {
       if (ctx.visibility === 'hidden' || ctx.visibility === 'collapse') return
       const { subpaths, error } = parsePath(geometryData(el))
       if (error) note('Some path data had errors (drawn up to the error)')
       if (!subpaths.length) return
-      const fill = paint(ctx.fill, ctx, ctx['fill-opacity'])
-      const strokePaint = paint(ctx.stroke, ctx, ctx['stroke-opacity'])
+      let fill = paint(ctx.fill, ctx, ctx['fill-opacity'], 'fill')
+      let fillGradient: Gradient | null = null
+      if (fill) fillGradient = fillGradientOf(ctx.fill, ctx['fill-opacity'], { localSubpaths: subpaths, transform: local })
+      let strokePaint = paint(ctx.stroke, ctx, ctx['stroke-opacity'], 'stroke')
+      if (mask) {
+        const masked = applyMask(mask, fill, fillGradient)
+        fill = masked.fill
+        fillGradient = masked.fillGradient
+        if (strokePaint) strokePaint = { rgb: strokePaint.rgb, alpha: strokePaint.alpha * mask.value }
+      }
       const stroke = strokePaint ? strokeStyle(strokePaint, ctx, subpaths, local) : null
       if (!fill && !stroke) return
       items.push({
         subpaths: transformSubpaths(subpaths, local),
         fill,
+        fillGradient,
+        clip: mask?.clip ?? null,
         fillRule: ctx['fill-rule'] === 'evenodd' ? 'evenodd' : 'nonzero',
         stroke,
         opacity,
@@ -382,28 +521,28 @@ export function extractSvg(svgText: string, options: ExtractOptions = {}): Extra
       if (!target || target === el || target.contains(el)) return
       const mm = multiply(local, [1, 0, 0, 1, num(el, 'x'), num(el, 'y')])
       if (target.localName === 'symbol') {
-        for (const c of Array.from(target.children)) walk(c, mm, ctx, opacity, true, depth + 1)
+        for (const c of Array.from(target.children)) walk(c, mm, ctx, opacity, true, depth + 1, mask)
       } else {
         // Walk the target itself; walk() only skips by the element's own tag,
         // so a target inside <defs> is still drawn.
-        walk(target, mm, ctx, opacity, true, depth + 1)
+        walk(target, mm, ctx, opacity, true, depth + 1, mask)
       }
       return
     }
 
     if (tag === 'svg') {
       const mm = multiply(local, [1, 0, 0, 1, num(el, 'x'), num(el, 'y')])
-      for (const c of Array.from(el.children)) walk(c, mm, ctx, opacity, viaUse, depth + 1)
+      for (const c of Array.from(el.children)) walk(c, mm, ctx, opacity, viaUse, depth + 1, mask)
       return
     }
 
     // g, a, switch and unknown containers.
-    for (const c of Array.from(el.children)) walk(c, local, ctx, opacity, viaUse, depth + 1)
+    for (const c of Array.from(el.children)) walk(c, local, ctx, opacity, viaUse, depth + 1, mask)
   }
 
   try {
     const rootCtx = resolveCtx(liveRoot, ROOT_CTX, true)
-    for (const c of Array.from(liveRoot.children)) walk(c, IDENTITY, rootCtx, 1, false, 0)
+    for (const c of Array.from(liveRoot.children)) walk(c, IDENTITY, rootCtx, 1, false, 0, null)
   } finally {
     host?.remove()
   }

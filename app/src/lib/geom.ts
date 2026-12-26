@@ -50,6 +50,18 @@ export function apply(m: Matrix, p: Pt): Pt {
   return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] }
 }
 
+/** The matrix that undoes `m`, or null when `m` flattens the plane. */
+export function invert(m: Matrix): Matrix | null {
+  const [a, b, c, d, e, f] = m
+  const determinant = a * d - b * c
+  if (Math.abs(determinant) < 1e-12) return null
+  const ia = d / determinant
+  const ib = -b / determinant
+  const ic = -c / determinant
+  const id = a / determinant
+  return [ia, ib, ic, id, -(ia * e + ic * f), -(ib * e + id * f)]
+}
+
 export function isIdentity(m: Matrix): boolean {
   return m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0
 }

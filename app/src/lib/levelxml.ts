@@ -11,7 +11,10 @@ import { joinFittedPolygons } from './bridgeHoles'
 import type { Rgba } from './color'
 import { fillShapes } from './fillShapes'
 import { near, sub, type Pt, type Seg, type Subpath } from './geom'
+import type { Gradient } from './gradient'
+import { paintedShapes } from './gradientFill'
 import { cyclicVertices, isZero, ZERO, type HwVertex } from './hwVertex'
+import { ShapeMerger } from './ShapeMerger'
 import { effectiveStrokeWidth, outlineStroke } from './strokeOutline'
 import type { ArtSource } from './svgExtract'
 
@@ -24,6 +27,11 @@ const STROKE_WIDTH_TOLERANCE = 0.005
  * shape: outline the stroke at its real width as filled art (caps, joins, dashes).
  */
 export type StrokeMode = 'ignore' | 'thin' | 'shape'
+/**
+ * bands: a gradient fill becomes several shapes in steps of its colors.
+ * average: one shape in the average color of the gradient's stops.
+ */
+export type GradientMode = 'bands' | 'average'
 
 export interface BuildOptions {
   /** 1 = each shape centered on its own bbox; 2 = all shapes share one frame (original converter). */
@@ -39,6 +47,11 @@ export interface BuildOptions {
   strokes: StrokeMode
   /** Max distance between a stroke outline and the true curve, in output px. */
   strokeTolerance: number
+  gradients: GradientMode
+  /** Largest color change inside one gradient band, 0..255 on any channel. */
+  gradientStep: number
+  /** Join same-color fills into one shape where that draws the same picture. */
+  mergeColors: boolean
   decimals: number
 }
 
@@ -51,6 +64,9 @@ export const DEFAULT_OPTIONS: BuildOptions = {
   group: true,
   strokes: 'shape',
   strokeTolerance: 0.25,
+  gradients: 'bands',
+  gradientStep: 12,
+  mergeColors: true,
   decimals: 2,
 }
 
@@ -166,6 +182,8 @@ export interface ShapeOptions {
   strokes: StrokeMode
   scale: number
   strokeTolerance: number
+  gradients: GradientMode
+  gradientStep: number
 }
 
 export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes: HwShape[]; warnings: string[] } {
@@ -173,6 +191,7 @@ export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes:
   let strokesSkipped = 0
   let thinWidthLost = 0
   let fillsFlattened = 0
+  let gradientsAveraged = 0
   const tolerance = options.strokeTolerance > 0 ? options.strokeTolerance : 0.25
 
   const push = (shape: HwShape) => {
@@ -183,7 +202,28 @@ export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes:
     const stroke = it.stroke
     const thinOutline = options.strokes === 'thin' && stroke ? colorOf(stroke.paint) : -1
 
-    if (it.fill) {
+    const banded = options.gradients === 'bands' && it.fillGradient !== null
+    const painted = it.fill !== null && (banded || it.clip !== null)
+    if (it.fill && it.fillGradient && !banded) gradientsAveraged++
+
+    if (it.fill && painted) {
+      let paint: Rgba | Gradient = it.fill
+      if (banded && it.fillGradient) paint = it.fillGradient
+      const pieces = paintedShapes({
+        subpaths: it.subpaths,
+        fillRule: it.fillRule,
+        clip: it.clip,
+        paint,
+        opacity: it.opacity,
+        step: options.gradientStep,
+        tolerance: tolerance / options.scale,
+        scale: options.scale,
+      })
+      // A 1px outline on every piece would draw the cuts too, so the outline is its own line below.
+      for (const piece of pieces) {
+        push({ vertices: piece.vertices, fill: piece.color.rgb, outline: -1, opacity: toOpacity(1, piece.color.alpha), closed: true })
+      }
+    } else if (it.fill) {
       const fill = fillShapes(it.subpaths, it.fillRule, tolerance / options.scale)
       if (fill.flattened) fillsFlattened++
       for (const vertices of fill.loops) {
@@ -206,7 +246,7 @@ export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes:
     const strokeOpacity = toOpacity(it.opacity, stroke.paint.alpha)
     if (options.strokes === 'thin') {
       if (effectiveStrokeWidth(stroke) * options.scale > 1.5) thinWidthLost++
-      if (it.fill) continue
+      if (it.fill && !painted) continue
       for (const subpath of it.subpaths) {
         push({ vertices: buildOpenLine(subpath), fill: -1, outline: thinOutline, opacity: strokeOpacity, closed: false })
       }
@@ -231,8 +271,9 @@ export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes:
 
   const warnings: string[] = []
   if (fillsFlattened) {
-    warnings.push(`${fillsFlattened} path(s) cross themselves, so their fill was outlined with straight edges to look right in game`)
+    warnings.push(`${fillsFlattened} path(s) cross themselves, so their outline was redrawn to fill right in game`)
   }
+  if (gradientsAveraged) warnings.push(`${gradientsAveraged} gradient(s) were drawn in their average color`)
   if (strokesSkipped) warnings.push(`${strokesSkipped} stroke(s) ignored`)
   if (thinWidthLost) warnings.push('Thin outlines are always 1px wide. Choose "Full width" to keep the stroke width')
   return { shapes, warnings }
@@ -267,7 +308,19 @@ function bboxOf(vs: HwVertex[]) {
 export function buildLevelXml(items: ArtSource[], opts: BuildOptions): BuildResult {
   const d = opts.decimals
   const s = opts.scale > 0 && Number.isFinite(opts.scale) ? opts.scale : 1
-  const { shapes, warnings } = toHwShapes(items, { strokes: opts.strokes, scale: s, strokeTolerance: opts.strokeTolerance })
+  const converted = toHwShapes(items, {
+    strokes: opts.strokes,
+    scale: s,
+    strokeTolerance: opts.strokeTolerance,
+    gradients: opts.gradients,
+    gradientStep: opts.gradientStep,
+  })
+  const warnings = converted.warnings
+  let shapes = converted.shapes
+  if (opts.mergeColors) {
+    const merger = new ShapeMerger(1 / s)
+    shapes = merger.merge(shapes)
+  }
 
   // Scale, then move the drawing so its top-left (by anchor points) is at (x, y).
   const scaled = shapes.map((sh) => ({

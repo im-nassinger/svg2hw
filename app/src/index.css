@@ -292,6 +292,14 @@ dd {
 .empty p {
   color: var(--muted);
 }
+.empty .converting-title {
+  animation: converting-pulse 1.2s ease-in-out infinite;
+}
+@keyframes converting-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
 
 .previews {
   display: grid;

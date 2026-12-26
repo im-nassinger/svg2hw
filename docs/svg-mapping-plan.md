@@ -25,7 +25,9 @@ cubic paths with resolved fill → emit one art `<sh t="4">` per filled path.
 | `fill` color (hex 3/6/8, `rgb()`, named, `currentColor`, CSS `style`, `<style>` classes, inheritance) | `p8` decimal RGB. Use the browser's computed style (`getComputedStyle` on a hidden rendered copy) instead of writing a CSS engine |
 | `fill="none"` | skip the fill. If it has a stroke, see Strokes |
 | `opacity` × `fill-opacity` (multiplied down the tree) | `p10` (0–100) |
-| gradients / patterns | fallback: average or first stop color (optional warning) |
+| gradients | bands of flat color across the gradient, or the stops' average color (see [gradients.md](gradients.md)) |
+| patterns | black, with a warning |
+| `mask` with one shape | clip plus opacity (a gradient mask becomes a fade), see [gradients.md](gradients.md) |
 | paint order | document order = draw order (later shapes on top) |
 | multiple subpaths / holes | single loop with bridges (as in the original), unless verification shows a better approach |
 

@@ -1,21 +1,22 @@
 # Handoff
 
 ## TL;DR
-- **Next: a performance problem the user found** (2026-12-26). They haven't described it yet: ask
-  what is slow (conversion after upload or a setting change, zooming or panning, the Diff view) and
-  on which SVG and settings, then measure before changing anything. Leads are under "Performance
-  leads" below.
-- After that: smoother blending between gradient bands ("Next task" below), then the redesign
-  mockup (waiting for the user's pick).
-- Gradient work is **still not committed** (new files in `app/src/lib`, `docs/gradients.md`, edits to
-  `svgExtract.ts`, `levelxml.ts`, `App.tsx`, docs; also `design/mockups`). The user was asked three
-  times whether to commit it and hasn't answered yet: ask again. Changes that touched only files
-  already in git were committed (see "Last session").
-- Check: `cd app && npm test && npx tsc -b && npx oxlint src` (98 tests pass).
+- **Next session: the redesign mockups** ("The redesign mockup" below). 5 layouts are built and
+  waiting for the user's pick: serve them, open them in the browser, ask which one (or which mix),
+  then iterate on variations before building anything into `app/`.
+- Last session (2026-12-26): performance work, done and verified headless (see "Performance
+  (done)"). The user hasn't tried it in a real browser yet: ask them to load the woman SVG
+  (`~/Downloads/andsproject-woman-8706492.svg`) and check it feels right.
+- **Nothing from the gradient or performance work is committed** (new files in `app/src/lib`,
+  `app/src/conversion`, `docs/gradients.md`; edits to `svgExtract.ts`, `levelxml.ts`, `fitCurves.ts`,
+  `bridgeHoles.ts`, `App.tsx`, `LevelViewer`, docs; also `design/mockups`). Asked five times with no
+  answer: ask again at the start, before the mockup work piles more changes on top.
+- After the mockups: smoother blending between gradient bands ("Smoother blending" below).
+- Check: `cd app && npm test && npx tsc -b && npx oxlint src` (111 tests pass).
 - **Never use Claude artifacts** for previews or mockups: serve a local page and open the localhost
   URL in the default browser (`Start-Process "http://localhost:<port>/"`).
 
-## Last session (2026-12-26), windmill SVG fixes
+## Earlier session (2026-12-26), windmill SVG fixes
 Test file: `~/Downloads/mohamed_hassan-windmill-10392174.svg` (24 short linear gradients on reeds,
 5 self-crossing paths). All verified headless and by the user.
 - **Diff view is a heatmap** (`263ca13`, user picked it from 5 options): every pixel's OKLab
@@ -37,17 +38,38 @@ Test file: `~/Downloads/mohamed_hassan-windmill-10392174.svg` (24 short linear g
   jump between bands; `one.ts <svg> <i,j> <prefix>` draws an item's source next to its output with
   vertices. Worth moving into `scripts/headless/` if needed again.
 
-## Performance leads
-Numbers from `scripts/headless/build.ts` (now runs steps 2, 6, 12, 24), headless Chrome:
-- Windmill: ~90 ms at step 12, ~150 ms at step 2. Girl: ~240 ms at step 12, ~450 ms at step 2.
-  city.svg ~0.5 s, strokes.svg ~0.3 s (balanced curve fit, see Open).
-- Each conversion reruns on every setting change (step typed digit by digit, for example).
-- The Diff/Source overlay recomputes when the view settles: source raster plus `diffImages` (OKLab
-  for every pixel, `Math.cbrt` x 6 per pixel) at full viewer size. Could cache per color or go to a
-  worker.
-- Radial and masked gradients go through Clipper and curve fitting per band (~0.1 s per masked
-  shape); lower min band width means more bands there too.
-- Game render: more shapes at low steps (Pixi draws each as its own Graphics).
+## Performance (done 2026-12-26)
+Test file `~/Downloads/andsproject-woman-8706492.svg`: 297 items, viewBox 29994 units for 300 mm,
+so ~30,000 px on stage at scale 1. Upload used to freeze the page for 38 s (Bands step 12), over
+3 min at step 2. Now upload to finished Diff is ~1.3 s and the page never blocks on the conversion.
+1. **Convex masks are cut exactly** (`halfPlaneClip.ts`: `convexPolygonOf`, `clipLoopToConvexPolygon`;
+   `gradientFill.ts`: `exactShapes`). Its 3 rectangle-masked shapes took 99% of the time in
+   Clipper + curve fitting (cost grows with size on stage / tolerance). Now ~ms, and closer to the
+   source (0.1% wrong pixels at edges vs 2 to 3% before). Linear gradients and solid fills use it;
+   radial gradients and non-convex masks still go through Clipper.
+2. **Faster fitting, byte-identical output** (checked by hashing the XML of 11 SVGs x 3 settings):
+   fitted pieces cached by their end indices across balancing rounds and curve counts
+   (`fitCurves.ts`), allocation-free `maxError`/`reparameterize`, allocation-free `mayHit` in
+   `bridgeHoles.ts`. Radial test 1.6 s -> 0.38 s, strokes.svg 390 -> 83 ms, city.svg 700 -> 300 ms.
+3. **Web Worker** (`src/conversion/`): `buildLevelXml` runs off the main thread, the last result
+   stays with a "Converting" badge, a change mid-run restarts the worker. First load shows a
+   "Converting" placeholder. Production build emits the worker chunk.
+4. **Merge same-color shapes** (`ShapeMerger.ts`, Output toggle, on by default): woman 341 -> 124
+   shapes, girl 493 -> 183, windmill 422 -> 212; vertices +10 to 15% (bridges). A shape joins the
+   latest same-color group only if its filled area doesn't overlap (over 0.25 px²) that group or
+   anything drawn after the group; outlined shapes and open lines block by box. Checked with the app's
+   own renderer: only single anti-aliased edge pixels change (about 0.05%), where touching
+   shapes swap order. Costs ~0.3 s on the woman at scale 1 (in the worker).
+- Not done: defaulting the scale to the declared size (behaviour change, user's call); the viewer's
+  own main-thread work (Pixi geometry ~0.3 s in `contentBounds`, tessellation ~0.3 s, diff 150 ms at
+  this size); SVGO-style cleanup (parse + extract is only 30 to 50 ms).
+- Scripts in `scripts/headless/`: `profile.ts <svg> <mode> <step>` (CPU profile), `peritem.ts <svg>
+  <mode> <step> <scale>` (slowest items), `ui.ts <svg> <scale>` (real upload, long tasks, profile),
+  `busy.ts <svg> <scale> <png>` (responsiveness during a slow change), `hashes.ts <svg>...` (XML
+  hash per setting, to prove a speed-up changes nothing), `clipcheck.ts <svg> <scale>` (masked items
+  vs source), `mergecheck.ts <width> <svg>...` and `mergeui.ts <svg> [scale] [prefix]` (merged vs
+  separate; `ZOOM=x,y,steps`), `pngdiff.ts a b out`, plus `geo.ts`, `one.ts`, `bands.ts` from the
+  windmill session.
 
 ## How gradients work now
 Full write-up with measurements: `docs/gradients.md`. In short:
@@ -64,7 +86,7 @@ Full write-up with measurements: `docs/gradients.md`. In short:
   gradient.
 - The girl SVG: 426 shapes / 0.6% diff averaged, 490 shapes / 6,170 vertices / under 0.1% at step 12.
 
-## Next task (after performance): smoother blending between bands
+## Smoother blending between bands (after the mockups)
 What the user said: dithering would look good but adds too many vertices; find something similar
 that improves how colors merge while using few vertices. Plan before building: show the user
 about 5 clearly different options side by side (numbered), on a local page, and let them pick.
@@ -122,7 +144,9 @@ color-to-transparent fade).
 - The viewer's readout is `.viewer-toolbar .readout`; the viewer element is `.level-viewer .frame`.
   Number fields: select the text before typing (`element.select()`), or the value gets appended.
 
-## The redesign mockup (after the gradient work)
+## The redesign mockup (next)
+- Status: 5 layouts built, the user hasn't picked yet. `design/mockups/build.py` writes
+  `out/index.html` (uses `art.txt` for the drawing). Mockups only, nothing in `app/` changed yet.
 - 5 layouts on one local page: `cd design/mockups && python build.py`, serve `out/`
   (`python -m http.server 5180`), open http://localhost:5180/. The user said the current UI "looks a
   little bit convoluted" and wants it to look like their portfolio (nassinger.com, source in
@@ -143,15 +167,22 @@ color-to-transparent fade).
 - Then build it into `app/` (React, one component per folder, CSS scoped under the root class; see
   the react-component-structure skill). What the UI must keep: file list with per-file diff and
   `[` `]`; Placement; Strokes and Stroke precision; **Gradients and Color step**; Scale, X, Y, ID
-  offset, group, detect-from-level; Game / Source / Diff with legend, Handles, zoom, Fit, keys
-  G S D H F; stats; warnings; LevelXML with Copy and Download.
+  offset, group, detect-from-level; **Merge same-color shapes** (new, Output); Game / Source / Diff
+  with legend, Handles, zoom, Fit, keys G S D H F; stats; warnings; LevelXML with Copy and Download.
+- New since the mockups were drawn, so the chosen layout needs places for them: the **Merge
+  same-color shapes** toggle, and the **Converting** state (a badge over the viewer while a newer
+  result is coming, a placeholder on first load; `src/conversion/useConversion.ts` gives
+  `converting`). Conversion errors from the worker show as an error notice.
+- The current UI is light (`app/src/index.css` tokens); the redesign switches to the portfolio's dark
+  look. The viewer's background and the diff heatmap colors may need checking against dark panels.
 
 ## Open
-- Gradients: radial and masked shapes go through Clipper and curve fitting (~0.1 s per masked
-  shape); exact cuts by circles would avoid it. Gradient strokes still use the average color. Masks
+- Gradients: radial gradients and non-convex masks go through Clipper and curve fitting; exact cuts
+  by circles would avoid it for radial ones. Gradient strokes still use the average color. Masks
   with several shapes are ignored.
 - Pre-existing: faint dotted specks near the girl's eye in game renders (in both gradient modes).
-- Conversion got slower with the balanced fit (strokes.svg ~0.4 s, city.svg ~0.7 s); could densify
-  less or run in a worker.
-- Merge same-color paths into one shape (safe under even-odd when they don't overlap).
+- Viewer work still on the main thread after each conversion (~0.6 s on big drawings: Pixi geometry
+  in `contentBounds`, tessellation, diff).
+- Maybe: default the scale to the SVG's declared size when the viewBox is far off (behaviour change,
+  ask the user).
 - Clipper squares miters past the limit where SVG bevels them.

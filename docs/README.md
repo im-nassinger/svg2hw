@@ -13,6 +13,7 @@ paths to it below refer to a local copy).
 | [svg-mapping-plan.md](svg-mapping-plan.md) | How SVG features map to LevelXML, plus open questions to verify in-game |
 | [other-objects.md](other-objects.md) | Joints, special items, text, triggers (reference only, not needed for v1) |
 | [game-rendering.md](game-rendering.md) | **How the game draws art** (from its TS source): even-odd libtess fills, holes, scaling, `f`; and the game-accurate preview with Diff and Handles |
+| [gradients.md](gradients.md) | Gradients as bands of color (or averaged), fades to transparent, one-shape masks |
 | [handoff.md](handoff.md) | Where the last session stopped and what to do next |
 | `../app/README.md` | The web app: how to run it, code map, vertex-loop rules |
 | `wiki-source/` | Raw wikitext snapshots of the fandom pages (fetched 2026-12-16) |

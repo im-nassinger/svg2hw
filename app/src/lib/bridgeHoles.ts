@@ -42,17 +42,24 @@ function startAtLeftmost(ring: Seg[]): Seg[] {
   return [after, ...ring.slice(bestIndex + 1), ...ring.slice(0, bestIndex), before]
 }
 
-/** A segment lies inside the hull of its points, so this rules most segments out cheaply. */
+/**
+ * A segment lies inside the hull of its points, so this rules most segments
+ * out cheaply. It runs for every segment on every ray, hence no arrays.
+ */
 function mayHit(segment: Seg, origin: Pt, bestX: number) {
-  const xs = [segment.p0.x, segment.p1.x]
-  const ys = [segment.p0.y, segment.p1.y]
+  let minY = Math.min(segment.p0.y, segment.p1.y)
+  let maxY = Math.max(segment.p0.y, segment.p1.y)
+  let minX = Math.min(segment.p0.x, segment.p1.x)
+  let maxX = Math.max(segment.p0.x, segment.p1.x)
   if (segment.c1 && segment.c2) {
-    xs.push(segment.c1.x, segment.c2.x)
-    ys.push(segment.c1.y, segment.c2.y)
+    minY = Math.min(minY, segment.c1.y, segment.c2.y)
+    maxY = Math.max(maxY, segment.c1.y, segment.c2.y)
+    minX = Math.min(minX, segment.c1.x, segment.c2.x)
+    maxX = Math.max(maxX, segment.c1.x, segment.c2.x)
   }
-  if (Math.min(...ys) > origin.y || Math.max(...ys) < origin.y) return false
-  if (Math.min(...xs) > origin.x + EPSILON) return false
-  return Math.max(...xs) > bestX
+  if (minY > origin.y || maxY < origin.y) return false
+  if (minX > origin.x + EPSILON) return false
+  return maxX > bestX
 }
 
 /** The first edge of the ring hit by a ray going left from `origin`. */

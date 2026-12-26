@@ -7,6 +7,8 @@ import type { ArtSource, StrokeStyle } from './svgExtract'
 const art = (d: string, rgb = 0xff0000): ArtSource => ({
   subpaths: parsePath(d).subpaths,
   fill: { rgb, alpha: 1 },
+  fillGradient: null,
+  clip: null,
   stroke: null,
   opacity: 1,
   tag: 'path',
@@ -40,7 +42,7 @@ describe('buildOpenLine', () => {
 })
 
 describe('buildLevelXml', () => {
-  const opts = { ...DEFAULT_OPTIONS, x: 400, y: 5200 }
+  const opts = { ...DEFAULT_OPTIONS, x: 400, y: 5200, mergeColors: false }
 
   it('centered: p0/p1 = shape bbox center, vertices around 0', () => {
     const { xml } = buildLevelXml([art('M0 0 H10 V20 H0 Z'), art('M100 100 H110 V110 H100 Z')], opts)

@@ -45,12 +45,45 @@ describe('extractSvg', () => {
     expect(items[0].fill?.rgb).toBe(0xff0000)
   })
 
-  it('averages gradient stops and warns', () => {
-    const { items, warnings } = extractSvg(
+  it('keeps a gradient fill and its stop average', () => {
+    const { items } = extractSvg(
       svg('<defs><linearGradient id="g"><stop offset="0" stop-color="#000000"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs><rect width="4" height="4" fill="url(#g)"/>'),
     )
     expect(items[0].fill?.rgb).toBe(0x808080)
-    expect(warnings.join(' ')).toMatch(/Gradient/)
+    const gradient = items[0].fillGradient
+    expect(gradient?.geometry).toEqual({ kind: 'linear', start: { x: 0, y: 0 }, end: { x: 1, y: 0 } })
+    // objectBoundingBox units: gradient space (0..1) maps onto the 4 x 4 rect.
+    expect(gradient?.transform).toEqual([4, 0, 0, 4, 0, 0])
+  })
+
+  it('inherits gradient attributes and stops through href', () => {
+    const { items } = extractSvg(
+      svg(
+        '<defs><linearGradient id="a" x2="0" y2="1"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue" stop-opacity="0.5"/></linearGradient>' +
+          '<linearGradient id="b" href="#a" gradientUnits="userSpaceOnUse" x1="10"/></defs>' +
+          '<rect width="4" height="4" fill="url(#b)" fill-opacity="0.5" transform="translate(1 2)"/>',
+      ),
+    )
+    const gradient = items[0].fillGradient
+    expect(gradient?.geometry).toEqual({ kind: 'linear', start: { x: 10, y: 0 }, end: { x: 0, y: 1 } })
+    expect(gradient?.transform).toEqual([1, 0, 0, 1, 1, 2])
+    expect(gradient?.stops.map((stop) => stop.color.alpha)).toEqual([0.5, 0.25])
+  })
+
+  it('turns a one-shape gradient mask into a clip and an opacity gradient', () => {
+    const { items } = extractSvg(
+      svg(
+        '<mask id="m"><linearGradient id="g" x1="0" x2="10" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+          '<rect x="0" y="0" width="10" height="5" fill="url(#g)"/></mask>' +
+          '<path d="M0 0H20V20H0Z" fill="#ff0000" mask="url(#m)"/>',
+      ),
+    )
+    expect(items).toHaveLength(1)
+    expect(items[0].clip?.subpaths).toHaveLength(1)
+    const stops = items[0].fillGradient?.stops ?? []
+    expect(stops.map((stop) => stop.color.rgb)).toEqual([0xff0000, 0xff0000])
+    expect(stops.map((stop) => stop.color.alpha)).toEqual([1, 0])
+    expect(items[0].fill?.alpha).toBe(0.5)
   })
 
   it('converts basic shapes and reports unsupported ones', () => {

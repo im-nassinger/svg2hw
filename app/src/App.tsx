@@ -5,7 +5,8 @@ import { FileList } from './components/FileList'
 import { LevelViewer } from './components/LevelViewer'
 import { Logo } from './components/Logo'
 import { EXAMPLE_SVG } from './example'
-import { buildLevelXml, DEFAULT_OPTIONS, highestArtId, type BuildOptions } from './lib/levelxml'
+import { useConversion } from './conversion/useConversion'
+import { DEFAULT_OPTIONS, highestArtId, type BuildOptions } from './lib/levelxml'
 import { extractSvg, type Extracted } from './lib/svgExtract'
 
 const fmtSize = (n: number) => (Math.round(n * 10) / 10).toLocaleString()
@@ -29,7 +30,8 @@ export default function App() {
     }
   }, [file])
 
-  const result = useMemo(() => (extracted.data ? buildLevelXml(extracted.data.items, opts) : null), [extracted, opts])
+  const conversion = useConversion(extracted.data, opts)
+  const result = conversion.result
 
   const data = extracted.data
   // Traced SVGs (potrace etc.) often use a viewBox much larger than their declared size.
@@ -188,6 +190,36 @@ export default function App() {
             )}
           </Section>
 
+          <Section title="Gradients">
+            <Segmented
+              label="Gradients"
+              value={opts.gradients}
+              onChange={(v) => set('gradients', v)}
+              options={[
+                { value: 'bands', label: 'Bands' },
+                { value: 'average', label: 'Average color' },
+              ]}
+            />
+            {opts.gradients === 'bands' && (
+              <>
+                <p className="hint">
+                  Each gradient becomes bands of its colors, cut across the gradient. Fades to transparent are stacked
+                  so no seams show. A smaller step looks smoother and uses more shapes.
+                </p>
+                <NumberField
+                  label="Color step (0 to 255)"
+                  value={opts.gradientStep}
+                  step={1}
+                  min={2}
+                  onChange={(v) => set('gradientStep', Math.min(128, v))}
+                />
+              </>
+            )}
+            {opts.gradients === 'average' && (
+              <p className="hint">Each gradient fill becomes one shape in the average color of its stops.</p>
+            )}
+          </Section>
+
           <Section title="Output">
             <NumberField label="ID offset" value={opts.idOffset} integer min={0} onChange={(v) => set('idOffset', v)} />
             {levelForIds === null ? (
@@ -209,6 +241,12 @@ export default function App() {
                 </button>
               </div>
             )}
+            <Toggle
+              label="Merge same-color shapes"
+              hint="Fewer shapes, same picture. Off keeps every path its own shape in the editor"
+              checked={opts.mergeColors}
+              onChange={(v) => set('mergeColors', v)}
+            />
             <Toggle
               label="Wrap in a group"
               hint="One object to move around in the editor"
@@ -232,9 +270,23 @@ export default function App() {
               <h2>No file loaded</h2>
               <p>
                 Each filled path becomes an art shape with real Bezier curves. Holes, transforms, basic shapes, arcs
-                and gradients (averaged to one color) are handled.
+                and gradients (as bands of color, or averaged to one color) are handled.
               </p>
               <p>To use the result, open the level editor, choose Load Level, and paste it into the import box.</p>
+            </div>
+          )}
+
+          {conversion.error && (
+            <p className="notice error">
+              <span className="notice-tag">error</span>
+              {conversion.error}
+            </p>
+          )}
+
+          {file && data && !result && conversion.converting && (
+            <div className="empty" role="status">
+              <h2 className="converting-title">Converting</h2>
+              <p>The page stays usable while this runs. Large or masked drawings can take a few seconds.</p>
             </div>
           )}
 
@@ -246,6 +298,7 @@ export default function App() {
                 stageTransform={result.stageTransform}
                 documentKey={file.name}
                 onMismatch={recordMismatch}
+                converting={conversion.converting}
               />
 
               <dl className="stats">

@@ -97,12 +97,23 @@ function generateBezier(points: Pt[], parameters: number[], startTangent: Pt, en
   return [first, add(first, scale(startTangent, alphaStart)), add(last, scale(endTangent, alphaEnd)), last]
 }
 
+// maxError and reparameterize run for every point of every candidate fit, so
+// they work on plain numbers instead of allocating a point per step. The
+// arithmetic is in the same order as bezierPoint, sub and dot.
 function maxError(points: Pt[], cubic: Cubic, parameters: number[]) {
+  const [p0, c1, c2, p1] = cubic
   let worst = 0
   let worstIndex = Math.floor(points.length / 2)
   for (let i = 1; i < points.length - 1; i++) {
-    const onCurve = bezierPoint(cubic[0], cubic[1], cubic[2], cubic[3], parameters[i])
-    const distance = length(sub(onCurve, points[i]))
+    const t = parameters[i]
+    const s = 1 - t
+    const a = s * s * s
+    const b = 3 * s * s * t
+    const c = 3 * s * t * t
+    const d = t * t * t
+    const curveX = a * p0.x + b * c1.x + c * c2.x + d * p1.x
+    const curveY = a * p0.y + b * c1.y + c * c2.y + d * p1.y
+    const distance = Math.hypot(curveX - points[i].x, curveY - points[i].y)
     if (distance > worst) {
       worst = distance
       worstIndex = i
@@ -114,24 +125,37 @@ function maxError(points: Pt[], cubic: Cubic, parameters: number[]) {
 /** One Newton step per point towards the parameter of its closest curve point. */
 function reparameterize(points: Pt[], cubic: Cubic, parameters: number[]) {
   const [p0, c1, c2, p1] = cubic
-  const d1: Cubic = [scale(sub(c1, p0), 3), scale(sub(c2, c1), 3), scale(sub(p1, c2), 3), p1]
-  return parameters.map((t, i) => {
+  const d0x = (c1.x - p0.x) * 3
+  const d0y = (c1.y - p0.y) * 3
+  const d1x = (c2.x - c1.x) * 3
+  const d1y = (c2.y - c1.y) * 3
+  const d2x = (p1.x - c2.x) * 3
+  const d2y = (p1.y - c2.y) * 3
+  const refined = new Array<number>(parameters.length)
+  for (let i = 0; i < parameters.length; i++) {
+    const t = parameters[i]
     const s = 1 - t
-    const point = bezierPoint(p0, c1, c2, p1, t)
-    const first = {
-      x: s * s * d1[0].x + 2 * s * t * d1[1].x + t * t * d1[2].x,
-      y: s * s * d1[0].y + 2 * s * t * d1[1].y + t * t * d1[2].y,
+    const a = s * s * s
+    const b = 3 * s * s * t
+    const c = 3 * s * t * t
+    const d = t * t * t
+    const pointX = a * p0.x + b * c1.x + c * c2.x + d * p1.x
+    const pointY = a * p0.y + b * c1.y + c * c2.y + d * p1.y
+    const firstX = s * s * d0x + 2 * s * t * d1x + t * t * d2x
+    const firstY = s * s * d0y + 2 * s * t * d1y + t * t * d2y
+    const secondX = 2 * (s * (d1x - d0x) + t * (d2x - d1x))
+    const secondY = 2 * (s * (d1y - d0y) + t * (d2y - d1y))
+    const deltaX = pointX - points[i].x
+    const deltaY = pointY - points[i].y
+    const numerator = deltaX * firstX + deltaY * firstY
+    const denominator = firstX * firstX + firstY * firstY + (deltaX * secondX + deltaY * secondY)
+    if (Math.abs(denominator) < 1e-12) {
+      refined[i] = t
+      continue
     }
-    const second = {
-      x: 2 * (s * (d1[1].x - d1[0].x) + t * (d1[2].x - d1[1].x)),
-      y: 2 * (s * (d1[1].y - d1[0].y) + t * (d1[2].y - d1[1].y)),
-    }
-    const delta = sub(point, points[i])
-    const numerator = dot(delta, first)
-    const denominator = dot(first, first) + dot(delta, second)
-    if (Math.abs(denominator) < 1e-12) return t
-    return Math.min(1, Math.max(0, t - numerator / denominator))
-  })
+    refined[i] = Math.min(1, Math.max(0, t - numerator / denominator))
+  }
+  return refined
 }
 
 function fitRun(points: Pt[], startTangent: Pt, endTangent: Pt, tolerance: number, out: Cubic[]) {
@@ -261,8 +285,18 @@ function initialSplits(points: Pt[], pieces: number) {
   return splits
 }
 
-function fitSplits(points: Pt[], splits: number[], startTangent: Pt, endTangent: Pt) {
-  const pieces: (Piece & { parameters: number[] })[] = []
+type FittedPiece = Piece & { parameters: number[] }
+
+/**
+ * Fitted pieces of one run by their first and last point index. A piece
+ * depends only on its points and end tangents, which those indices fix, so
+ * balancing (which moves one split at a time) and the next curve count reuse
+ * every piece whose ends did not move.
+ */
+type PieceCache = Map<number, FittedPiece>
+
+function fitSplits(points: Pt[], splits: number[], startTangent: Pt, endTangent: Pt, cache: PieceCache) {
+  const pieces: FittedPiece[] = []
   const tangents: [Pt, Pt][] = []
   for (let j = 0; j + 1 < splits.length; j++) {
     const from = splits[j]
@@ -270,7 +304,13 @@ function fitSplits(points: Pt[], splits: number[], startTangent: Pt, endTangent:
     const pieceStart = j === 0 ? startTangent : tangentThrough(points, from)
     const pieceEnd = j + 2 === splits.length ? endTangent : scale(tangentThrough(points, to), -1)
     tangents.push([pieceStart, pieceEnd])
-    pieces.push(fitPiece(points.slice(from, to + 1), pieceStart, pieceEnd))
+    const key = from * points.length + to
+    let piece = cache.get(key)
+    if (!piece) {
+      piece = fitPiece(points.slice(from, to + 1), pieceStart, pieceEnd)
+      cache.set(key, piece)
+    }
+    pieces.push(piece)
   }
   return { pieces, tangents }
 }
@@ -280,7 +320,7 @@ function fitSplits(points: Pt[], splits: number[], startTangent: Pt, endTangent:
  * error until the errors balance, so no vertex sits where it makes one curve
  * much worse than the next. Then tunes the handles for the smallest worst error.
  */
-function balancedFit(points: Pt[], count: number, startTangent: Pt, endTangent: Pt) {
+function balancedFit(points: Pt[], count: number, startTangent: Pt, endTangent: Pt, cache: PieceCache) {
   if (points.length < count * (MIN_PIECE_POINTS - 1) + 1) return null
   const splits = initialSplits(points, count)
   const steps = splits.map(() => Math.max(1, Math.floor(points.length / (count * 4))))
@@ -288,7 +328,7 @@ function balancedFit(points: Pt[], count: number, startTangent: Pt, endTangent: 
   let best: { splits: number[]; error: number } | null = null
 
   for (let iteration = 0; iteration < BALANCE_ITERATIONS; iteration++) {
-    const { pieces } = fitSplits(points, splits, startTangent, endTangent)
+    const { pieces } = fitSplits(points, splits, startTangent, endTangent, cache)
     const error = Math.max(...pieces.map((piece) => piece.error))
     if (!best || error < best.error) best = { splits: [...splits], error }
     if (count === 1) break
@@ -308,7 +348,7 @@ function balancedFit(points: Pt[], count: number, startTangent: Pt, endTangent: 
   }
 
   if (!best) return null
-  const { pieces, tangents } = fitSplits(points, best.splits, startTangent, endTangent)
+  const { pieces, tangents } = fitSplits(points, best.splits, startTangent, endTangent, cache)
   const tuned = pieces.map((piece, j) => {
     const from = best.splits[j]
     const to = best.splits[j + 1]
@@ -331,9 +371,10 @@ function fitRunBalanced(points: Pt[], startTangent: Pt, endTangent: Pt, toleranc
   }
 
   let chosen: Cubic[] | null = null
+  const cache: PieceCache = new Map()
   // The greedy fit can use up to about twice the curves needed; search down to half.
   for (let count = Math.max(1, Math.ceil(greedy.length / 2)); count <= greedy.length + 1; count++) {
-    const fit = balancedFit(points, count, startTangent, endTangent)
+    const fit = balancedFit(points, count, startTangent, endTangent, cache)
     if (fit && fit.error <= tolerance) {
       chosen = fit.cubics
       break
