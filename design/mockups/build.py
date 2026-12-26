@@ -3,17 +3,16 @@
 Rules: one page background, no borders, no panels. Group by spacing, alignment and
 type. The accent marks only the primary action and the active state.
 
-The example drawing is the windmill SVG from ~/Downloads (not committed: third-party
-art). It is copied into out/ and shown with <img>.
+The example drawing is woman.svg in this folder (third-party art, gitignored because
+the repo is public). It is copied into out/ and shown with <img>.
 """
 import pathlib, os, shutil
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 OUT = pathlib.Path(os.environ.get('MOCKUP_OUT', 'out'))
 OUT.mkdir(exist_ok=True)
-ART_SRC = pathlib.Path.home() / 'Downloads' / 'mohamed_hassan-windmill-10392174.svg'
-shutil.copyfile(ART_SRC, OUT / 'windmill.svg')
-ASPECT = 699.99 / 496.97
+shutil.copyfile('woman.svg', OUT / 'woman.svg')
+ASPECT = 1
 
 CSS = """
 :root{--bg:#0c0a0f;--ink:#f1ecf6;--mute:#8d8698;--faint:#5c5666;--accent:#c8ff4d;--warn:#ffb347}
@@ -61,8 +60,8 @@ button{white-space:nowrap;font:inherit;border:0;background:none;color:inherit;cu
 .compact .files button{min-height:30px;font-size:12px}
 """
 
-FILES = [('windmill.svg', '0.4%'), ('girl.svg', '0.1%'), ('city.svg', '0.2%'), ('marine-world.svg', '1.5%')]
-STATS = [('Shapes', '212'), ('Vertices', '4,816'), ('Largest shape', '96'), ('Size', '700 by 497')]
+FILES = [('woman.svg', '0.4%'), ('girl.svg', '0.1%'), ('city.svg', '0.2%'), ('marine-world.svg', '1.5%')]
+STATS = [('Shapes', '124'), ('Vertices', '4,816'), ('Largest shape', '96'), ('Size', '300 by 300')]
 
 
 def files(active=0):
@@ -122,7 +121,7 @@ def stats(names=None, gap=40, big=False):
 
 
 def drawing(height):
-    return f'<img class="art" src="windmill.svg" alt="Windmills by a canal" style="height:{height}px;width:{round(height * ASPECT)}px">'
+    return f'<img class="art" src="woman.svg" alt="Portrait of a woman" style="height:{height}px;width:{round(height * ASPECT)}px">'
 
 
 def readout(extra=''):
@@ -161,7 +160,7 @@ v1 = f'''<div class="board" style="display:flex;flex-direction:column;padding:36
 </header>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:28px">{tabs()}{readout()}</div>
 <div style="display:flex;justify-content:center;margin-top:24px">{drawing(450)}</div>
-<div class="mono mute" style="display:flex;justify-content:center;gap:32px;font-size:12px;margin-top:16px"><span>212 shapes</span><span>4,816 vertices</span><span>700 by 497</span></div>
+<div class="mono mute" style="display:flex;justify-content:center;gap:32px;font-size:12px;margin-top:16px"><span>124 shapes</span><span>4,816 vertices</span><span>300 by 300</span></div>
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:64px;margin-top:auto">{files_group()}{shape()}{place()}{output()}</div>
 </div>'''
 
@@ -175,7 +174,7 @@ v2 = f'''<div class="board" style="display:flex;flex-direction:column;padding:36
   {drawing(470)}
   <div style="flex:1;display:flex;flex-direction:column;gap:32px">
     <div class="stat big"><span class="lab">Differs from your SVG</span><b class="acc">0.4%</b></div>
-    <div class="stat big"><span class="lab">Shapes</span><b>212</b></div>
+    <div class="stat big"><span class="lab">Shapes</span><b>124</b></div>
     <div class="stat big"><span class="lab">Vertices</span><b>4,816</b></div>
     <p class="warn" style="margin:0;font-size:13px;line-height:1.5">5 paths cross themselves. Their curves were refitted.</p>
     <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px"><button class="primary" style="width:100%">Copy LevelXML</button><button class="textbtn" style="justify-content:center">Download</button></div>
@@ -194,7 +193,7 @@ v3 = f'''<div class="board" style="display:flex;flex-direction:column;padding:36
 <div style="display:flex;justify-content:center;margin-top:24px">{drawing(440)}</div>
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:64px;margin-top:auto">
   {shape()}{place()}{output()}
-  <div class="group"><span class="lab">Result</span>{row('Shapes', '212')}{row('Vertices', '4,816')}{row('Size', '700 by 497')}
+  <div class="group"><span class="lab">Result</span>{row('Shapes', '124')}{row('Vertices', '4,816')}{row('Size', '300 by 300')}
   <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px"><button class="textbtn">Download</button><button class="primary">Copy LevelXML</button></div></div>
 </div>
 </div>'''
@@ -207,7 +206,7 @@ v4 = f'''<div class="board" style="display:flex;flex-direction:column;padding:40
 </header>
 <div style="position:relative;display:flex;justify-content:center;margin-top:40px">
   {drawing(460)}
-  <span class="mono mute" style="position:absolute;left:0;bottom:0;font-size:12px;line-height:2">212 shapes<br>4,816 vertices<br>700 by 497</span>
+  <span class="mono mute" style="position:absolute;left:0;bottom:0;font-size:12px;line-height:2">124 shapes<br>4,816 vertices<br>300 by 300</span>
   <span class="mono mute" style="position:absolute;right:0;bottom:0;font-size:12px;line-height:2;text-align:right">263%<br>Fit<br><span class="acc">0.4% differs</span></span>
 </div>
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:72px;margin-top:auto">{files_group(True)}{shape(True)}{place(True)}{output(True)}</div>
@@ -217,7 +216,7 @@ v4 = f'''<div class="board" style="display:flex;flex-direction:column;padding:40
 v5 = f'''<div class="board compact" style="display:flex;flex-direction:column;padding:28px 48px 36px">
 <header style="display:flex;justify-content:space-between;align-items:center">
   <div style="display:flex;align-items:center;gap:48px"><span class="wordmark" style="font-size:19px">svg2hw</span>{tabs()}</div>
-  <div style="display:flex;align-items:center;gap:28px"><span class="mono mute" style="font-size:12px">212 shapes&nbsp;&nbsp;&nbsp;4,816 vertices&nbsp;&nbsp;&nbsp;263%&nbsp;&nbsp;&nbsp;<span class="acc">0.4% differs</span></span><button class="textbtn">Download</button><button class="primary">Copy LevelXML</button></div>
+  <div style="display:flex;align-items:center;gap:28px"><span class="mono mute" style="font-size:12px">124 shapes&nbsp;&nbsp;&nbsp;4,816 vertices&nbsp;&nbsp;&nbsp;263%&nbsp;&nbsp;&nbsp;<span class="acc">0.4% differs</span></span><button class="textbtn">Download</button><button class="primary">Copy LevelXML</button></div>
 </header>
 <div style="display:flex;justify-content:center;margin-top:24px">{drawing(560)}</div>
 <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:48px;margin-top:auto">

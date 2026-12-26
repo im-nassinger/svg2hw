@@ -6,7 +6,7 @@
   then iterate on variations before building anything into `app/`.
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
   (done)"). The user hasn't tried it in a real browser yet: ask them to load the woman SVG
-  (`~/Downloads/andsproject-woman-8706492.svg`) and check it feels right.
+  (`design/mockups/woman.svg`) and check it feels right.
 - Everything is committed (`f2be53d` mockups, `cade5f7` gradients and performance). Keep committing
   each finished change right away, without asking (hard rule in the working-with-me skill).
 - After the mockups: smoother blending between gradient bands ("Smoother blending" below).
@@ -37,7 +37,7 @@ Test file: `~/Downloads/mohamed_hassan-windmill-10392174.svg` (24 short linear g
   vertices. Worth moving into `scripts/headless/` if needed again.
 
 ## Performance (done 2026-12-26)
-Test file `~/Downloads/andsproject-woman-8706492.svg`: 297 items, viewBox 29994 units for 300 mm,
+Test file `design/mockups/woman.svg`: 297 items, viewBox 29994 units for 300 mm,
 so ~30,000 px on stage at scale 1. Upload used to freeze the page for 38 s (Bands step 12), over
 3 min at step 2. Now upload to finished Diff is ~1.3 s and the page never blocks on the conversion.
 1. **Convex masks are cut exactly** (`halfPlaneClip.ts`: `convexPolygonOf`, `clipLoopToConvexPolygon`;
