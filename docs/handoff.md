@@ -18,8 +18,16 @@
   Warnings left the column: a centered strip under the drawing in `ViewerArea` (the viewer shrinks
   to make room). Settings order: Placement, X, Y before Width, Height. Options page script:
   `scripts/headless/viewer-options.ts` (user picked 4).
-- **Next**: ask whether to make `app/public/og.png` (social preview, 1200 by 630) with the logo; then
-  smoother blending between gradient bands (section below).
+- **Deployed 2026-12-26** (pushed `main`, live at nassinger.com/projects/svg2hw/): new app, logo,
+  favicon (transparent, ink turns dark in light mode) and `og.png` (logo alone, from
+  `design/og/og.html` via `scripts/headless/og.ts`).
+- **Deploy**: `cd app && npm run build`; in `~/projects/portfolio-old`, fetch `gh-pages` and
+  `git worktree add --detach <tmp> origin/gh-pages`; there `git rm -r projects/svg2hw`, copy
+  `app/dist/.` into `projects/svg2hw/`, commit, `git push origin HEAD:gh-pages`, remove the worktree.
+  `gh api repos/im-nassinger/im-nassinger.github.io/pages/builds/latest` shows when it is built.
+  Git's credential helper here (`helper-selector`) opens a hidden window and hangs: push with
+  `git -c credential.helper= -c "credential.helper=!gh auth git-credential" push ...`.
+- **Next**: smoother blending between gradient bands (section below).
 - Mockup lesson: show only the part being decided, at real size, a "Now" card first, and options
   that differ clearly (32 vs 44 px looked "the same"; full-page screenshots were "convoluted").
 - The first screen is done (`a810239`): before a file is loaded the normal layout shows, with
