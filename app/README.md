@@ -27,6 +27,7 @@ npm run build      # static site in dist/
 | `fillShapes.ts` | A fill (any subpaths, nonzero/evenodd) → one loop the game's even-odd fill draws right: drops redundant nonzero rings, crossing nonzero paths → Clipper. |
 | `bridgeHoles.ts` | Joins rings into one loop with short bridges that cross nothing (ray to the left, splitting curves exactly). |
 | `gameTriangulation.ts` | The game's fill: libtess2 (tess2-wasm), even-odd, installed into Pixi. |
+| `fitCurves.ts` | Dense polygon → a few Bezier curves within the tolerance (Schneider), corners and straight sides kept. Used on stroke outlines and the Clipper fallback. |
 | `segmentMath.ts` | Evaluate, split and solve one line or cubic segment. |
 | `strokeOutline.ts`, `flatten.ts`, `dash.ts` | Stroke → filled polygons: flatten, dash, offset with caps/joins (Clipper), in local space. |
 | `clipperPolygons.ts`, `hwVertex.ts` | Small shared helpers (Clipper paths and trees, the art vertex type). |

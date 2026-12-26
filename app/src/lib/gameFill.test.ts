@@ -53,3 +53,13 @@ describe('game fill (libtess, even-odd): holes stay empty in game', () => {
     expect(isFilled(50.3, 50.7)).toBe(false)
   })
 })
+
+describe('stroke outlines are curves, not polygons', () => {
+  it('a stroked circle becomes a few curve vertices', () => {
+    const { items } = extractSvg(svg('<circle cx="100" cy="100" r="60" fill="none" stroke="#000" stroke-width="10"/>'), { computedStyles: false })
+    const { xml } = buildLevelXml(items, opts)
+    const count = Number(/ n="(\d+)"/.exec(xml)?.[1])
+    // Two rings of a few curves each, plus the bridge.
+    expect(count).toBeLessThan(24)
+  })
+})

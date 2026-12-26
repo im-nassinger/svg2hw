@@ -53,10 +53,14 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
   - `fill-rule="evenodd"`: every subpath goes in as drawn.
   - nonzero: rings that change nothing (a same-direction ring inside a filled one) are left out, so
     even-odd gives the nonzero result. If subpaths cross, no such choice exists: the exact filled area
-    is computed with Clipper and written with straight edges, and a warning is shown.
+    is computed with Clipper, and a warning is shown.
 - `bridgeHoles.ts` joins the rings with bridges going straight left from each ring's leftmost point to
   the first edge hit, so a bridge never crosses another ring. That only matters with an outline
   (`p9`), where bridges are drawn. Curves are split exactly where a bridge lands.
+- Clipper output (stroke outlines, that fallback) is a polygon. It is computed 8 times finer than the
+  stroke precision, then `fitCurves.ts` fits Bezier curves back onto it within the precision, keeping
+  corners sharp and straight sides as lines. So curves stay curves: a stroked circle is two rings of
+  about 4 curves, not hundreds of points.
 - Tests: `gameFill.test.ts` checks fills with Pixi's flattening and the same libtess build, no GPU.
 
 ## The preview (`app/src/lib/GameScene.ts`, `components/LevelViewer`)

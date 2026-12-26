@@ -7,11 +7,11 @@
  *  - handles are offsets from their own vertex
  *  - the loop always closes last → first; n must equal the number of v#
  */
-import { joinPolygons } from './bridgeHoles'
+import { joinFittedPolygons } from './bridgeHoles'
 import type { Rgba } from './color'
 import { fillShapes } from './fillShapes'
 import { near, sub, type Pt, type Seg, type Subpath } from './geom'
-import { isZero, straightVertices, ZERO, type HwVertex } from './hwVertex'
+import { cyclicVertices, isZero, ZERO, type HwVertex } from './hwVertex'
 import { effectiveStrokeWidth, outlineStroke } from './strokeOutline'
 import type { ArtSource } from './svgExtract'
 
@@ -215,7 +215,7 @@ export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes:
     const polygons = outlineStroke(stroke, tolerance, options.scale)
     if (!polygons.length) continue
     push({
-      vertices: straightVertices(joinPolygons(polygons)),
+      vertices: cyclicVertices(joinFittedPolygons(polygons, tolerance / options.scale)),
       fill: colorOf(stroke.paint),
       outline: -1,
       opacity: strokeOpacity,

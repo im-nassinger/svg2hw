@@ -1,0 +1,251 @@
+/**
+ * Dense polygon -> a few cubic Bezier segments, within a distance tolerance.
+ *
+ * Stroke outlines and the exact fill fallback come out of Clipper as
+ * polygons (the offset of a Bezier is not a Bezier, and Clipper only works on
+ * polygons). Written as they are, curves look faceted in the editor and cost
+ * many vertices. This fits curves back onto them: Philip Schneider's
+ * algorithm ("An Algorithm for Automatically Fitting Digitized Curves",
+ * Graphics Gems, 1990), splitting at corners so joins and caps stay sharp, and
+ * writing runs that are straight as plain lines.
+ *
+ * The input should be flattened finely (a fraction of the tolerance), so the
+ * points sit on the true outline and their turning angle shows real corners.
+ */
+import { add, scale, sub, type Pt, type Seg } from './geom'
+
+/** A turn sharper than this between two polygon edges is kept as a corner. */
+const CORNER_ANGLE = (35 * Math.PI) / 180
+const MAX_REPARAMETERIZE = 6
+/** An edge this many times longer than both neighbours, and not tiny, is a straight line of the outline. */
+const LONG_EDGE_RATIO = 3
+const LONG_EDGE_TOLERANCES = 8
+
+const dot = (a: Pt, b: Pt) => a.x * b.x + a.y * b.y
+const length = (a: Pt) => Math.hypot(a.x, a.y)
+
+function normalize(a: Pt): Pt {
+  const size = length(a)
+  if (size === 0) return { x: 0, y: 0 }
+  return { x: a.x / size, y: a.y / size }
+}
+
+function bezierPoint(p0: Pt, c1: Pt, c2: Pt, p1: Pt, t: number): Pt {
+  const s = 1 - t
+  const a = s * s * s
+  const b = 3 * s * s * t
+  const c = 3 * s * t * t
+  const d = t * t * t
+  return { x: a * p0.x + b * c1.x + c * c2.x + d * p1.x, y: a * p0.y + b * c1.y + c * c2.y + d * p1.y }
+}
+
+type Cubic = [Pt, Pt, Pt, Pt]
+
+function chordParameters(points: Pt[]) {
+  const parameters = [0]
+  for (let i = 1; i < points.length; i++) {
+    parameters.push(parameters[i - 1] + length(sub(points[i], points[i - 1])))
+  }
+  const total = parameters[parameters.length - 1]
+  return parameters.map((value) => (total > 0 ? value / total : 0))
+}
+
+/** Least-squares handle lengths along the given end tangents. */
+function generateBezier(points: Pt[], parameters: number[], startTangent: Pt, endTangent: Pt): Cubic {
+  const first = points[0]
+  const last = points[points.length - 1]
+  let c00 = 0
+  let c01 = 0
+  let c11 = 0
+  let x0 = 0
+  let x1 = 0
+  for (let i = 0; i < points.length; i++) {
+    const t = parameters[i]
+    const s = 1 - t
+    const b1 = 3 * s * s * t
+    const b2 = 3 * s * t * t
+    const a1 = scale(startTangent, b1)
+    const a2 = scale(endTangent, b2)
+    c00 += dot(a1, a1)
+    c01 += dot(a1, a2)
+    c11 += dot(a2, a2)
+    const onChord = bezierPoint(first, first, last, last, t)
+    const residual = sub(points[i], onChord)
+    x0 += dot(a1, residual)
+    x1 += dot(a2, residual)
+  }
+  const determinant = c00 * c11 - c01 * c01
+  let alphaStart = 0
+  let alphaEnd = 0
+  if (Math.abs(determinant) > 1e-12) {
+    alphaStart = (x0 * c11 - x1 * c01) / determinant
+    alphaEnd = (c00 * x1 - c01 * x0) / determinant
+  }
+  const chord = length(sub(last, first))
+  const minimum = chord * 1e-6
+  if (alphaStart < minimum || alphaEnd < minimum) {
+    alphaStart = chord / 3
+    alphaEnd = chord / 3
+  }
+  return [first, add(first, scale(startTangent, alphaStart)), add(last, scale(endTangent, alphaEnd)), last]
+}
+
+function maxError(points: Pt[], cubic: Cubic, parameters: number[]) {
+  let worst = 0
+  let worstIndex = Math.floor(points.length / 2)
+  for (let i = 1; i < points.length - 1; i++) {
+    const onCurve = bezierPoint(cubic[0], cubic[1], cubic[2], cubic[3], parameters[i])
+    const distance = length(sub(onCurve, points[i]))
+    if (distance > worst) {
+      worst = distance
+      worstIndex = i
+    }
+  }
+  return { worst, worstIndex }
+}
+
+/** One Newton step per point towards the parameter of its closest curve point. */
+function reparameterize(points: Pt[], cubic: Cubic, parameters: number[]) {
+  const [p0, c1, c2, p1] = cubic
+  const d1: Cubic = [scale(sub(c1, p0), 3), scale(sub(c2, c1), 3), scale(sub(p1, c2), 3), p1]
+  return parameters.map((t, i) => {
+    const s = 1 - t
+    const point = bezierPoint(p0, c1, c2, p1, t)
+    const first = {
+      x: s * s * d1[0].x + 2 * s * t * d1[1].x + t * t * d1[2].x,
+      y: s * s * d1[0].y + 2 * s * t * d1[1].y + t * t * d1[2].y,
+    }
+    const second = {
+      x: 2 * (s * (d1[1].x - d1[0].x) + t * (d1[2].x - d1[1].x)),
+      y: 2 * (s * (d1[1].y - d1[0].y) + t * (d1[2].y - d1[1].y)),
+    }
+    const delta = sub(point, points[i])
+    const numerator = dot(delta, first)
+    const denominator = dot(first, first) + dot(delta, second)
+    if (Math.abs(denominator) < 1e-12) return t
+    return Math.min(1, Math.max(0, t - numerator / denominator))
+  })
+}
+
+function fitRun(points: Pt[], startTangent: Pt, endTangent: Pt, tolerance: number, out: Cubic[]) {
+  if (points.length === 2) {
+    const third = length(sub(points[1], points[0])) / 3
+    out.push([points[0], add(points[0], scale(startTangent, third)), add(points[1], scale(endTangent, third)), points[1]])
+    return
+  }
+
+  let parameters = chordParameters(points)
+  let cubic = generateBezier(points, parameters, startTangent, endTangent)
+  let { worst, worstIndex } = maxError(points, cubic, parameters)
+  if (worst <= tolerance) {
+    out.push(cubic)
+    return
+  }
+  if (worst <= tolerance * 4) {
+    for (let attempt = 0; attempt < MAX_REPARAMETERIZE; attempt++) {
+      parameters = reparameterize(points, cubic, parameters)
+      cubic = generateBezier(points, parameters, startTangent, endTangent)
+      const result = maxError(points, cubic, parameters)
+      worst = result.worst
+      worstIndex = result.worstIndex
+      if (worst <= tolerance) {
+        out.push(cubic)
+        return
+      }
+    }
+  }
+
+  const split = Math.min(Math.max(worstIndex, 1), points.length - 2)
+  const centerTangent = normalize(sub(points[split - 1], points[split + 1]))
+  fitRun(points.slice(0, split + 1), startTangent, centerTangent, tolerance, out)
+  fitRun(points.slice(split), scale(centerTangent, -1), endTangent, tolerance, out)
+}
+
+function withoutDuplicates(points: Pt[], minimumGap: number) {
+  const kept: Pt[] = []
+  for (const point of points) {
+    const previous = kept[kept.length - 1]
+    if (previous && length(sub(point, previous)) <= minimumGap) continue
+    kept.push(point)
+  }
+  while (kept.length > 1 && length(sub(kept[0], kept[kept.length - 1])) <= minimumGap) kept.pop()
+  return kept
+}
+
+function turnAngle(previous: Pt, point: Pt, next: Pt) {
+  const incoming = normalize(sub(point, previous))
+  const outgoing = normalize(sub(next, point))
+  const cosine = Math.min(1, Math.max(-1, dot(incoming, outgoing)))
+  return Math.acos(cosine)
+}
+
+/** A cubic whose handles lie on its chord, within tolerance, is a line. */
+function asSegment(cubic: Cubic, tolerance: number): Seg {
+  const [p0, c1, c2, p1] = cubic
+  const chord = sub(p1, p0)
+  const chordLength = length(chord)
+  if (chordLength > 0) {
+    const direction = scale(chord, 1 / chordLength)
+    const offLine = (point: Pt) => {
+      const relative = sub(point, p0)
+      return Math.abs(relative.x * direction.y - relative.y * direction.x)
+    }
+    const along = (point: Pt) => dot(sub(point, p0), direction)
+    const handlesInside = along(c1) >= 0 && along(c2) <= chordLength
+    if (offLine(c1) <= tolerance * 0.5 && offLine(c2) <= tolerance * 0.5 && handlesInside) return { p0, p1 }
+  }
+  return { p0, p1, c1, c2 }
+}
+
+/** Closed polygon -> a closed ring of segments that stays within `tolerance` of it. */
+export function fitClosedRing(polygon: Pt[], tolerance: number): Seg[] {
+  const points = withoutDuplicates(polygon, tolerance * 1e-3)
+  const count = points.length
+  if (count < 3) return points.map((point, i) => ({ p0: point, p1: points[(i + 1) % count] }))
+
+  // Break points: corners, and both ends of a long straight edge (a line in
+  // the outline, such as a stroke's side), so it stays a line. At a smooth
+  // break the curve next to the line takes the line's direction as tangent.
+  const edge = (i: number) => length(sub(points[(i + 1) % count], points[i]))
+  const tangentAt = new Map<number, Pt | null>()
+  for (let i = 0; i < count; i++) {
+    const angle = turnAngle(points[(i + count - 1) % count], points[i], points[(i + 1) % count])
+    if (angle > CORNER_ANGLE) tangentAt.set(i, null)
+  }
+  for (let i = 0; i < count; i++) {
+    const own = edge(i)
+    const neighbours = Math.max(edge((i + count - 1) % count), edge((i + 1) % count))
+    if (own < tolerance * LONG_EDGE_TOLERANCES || own < neighbours * LONG_EDGE_RATIO) continue
+    const direction = normalize(sub(points[(i + 1) % count], points[i]))
+    const end = (i + 1) % count
+    if (tangentAt.get(i) !== null) tangentAt.set(i, direction)
+    if (tangentAt.get(end) !== null) tangentAt.set(end, direction)
+  }
+  const breaks = [...tangentAt.keys()].sort((a, b) => a - b)
+
+  const cubics: Cubic[] = []
+  if (!breaks.length) {
+    // A smooth loop: start anywhere, with the tangent through the neighbours.
+    const loop = [...points, points[0]]
+    const tangent = normalize(sub(points[1], points[count - 1]))
+    fitRun(loop, tangent, scale(tangent, -1), tolerance, cubics)
+  } else {
+    for (let b = 0; b < breaks.length; b++) {
+      const from = breaks[b]
+      const to = breaks[(b + 1) % breaks.length]
+      const run: Pt[] = []
+      let index = from
+      for (;;) {
+        run.push(points[index])
+        if (run.length > 1 && index === to) break
+        index = (index + 1) % count
+      }
+      const smoothStart = tangentAt.get(from)
+      const smoothEnd = tangentAt.get(to)
+      const startTangent = smoothStart ?? normalize(sub(run[1], run[0]))
+      const endTangent = smoothEnd ? scale(smoothEnd, -1) : normalize(sub(run[run.length - 2], run[run.length - 1]))
+      fitRun(run, startTangent, endTangent, tolerance, cubics)
+    }
+  }
+  return cubics.map((cubic) => asSegment(cubic, tolerance))
+}

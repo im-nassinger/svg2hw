@@ -5,7 +5,8 @@
 > outline; stroke-only paths become open art, `f="f"`) or **Ignore**. Each path is one shape; fills
 > honour `fill-rule` under the game's even-odd fill (see game-rendering.md). The preview uses the
 > game's renderer and triangulator.
-> Not done yet: merging same-color paths, vertex simplification, curve fitting of stroke outlines.
+> Stroke outlines and the crossing-fill fallback get Bezier curves fitted back (fitCurves.ts), so
+> they are not polygons. Not done yet: merging same-color paths.
 
 Working notes for the converter design. The pipeline: parse SVG → flatten to absolute-coordinate
 cubic paths with resolved fill → emit one art `<sh t="4">` per filled path.

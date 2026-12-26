@@ -25,7 +25,6 @@ toggle for the editor's Bezier handles.
 
 ## Not done / next ideas
 - Merge same-color paths into one shape (even-odd makes it safe when they don't overlap).
-- Stroke outlines are flattened (many straight vertices). Curve fitting would cut vertex counts.
 - Clipper squares miters past the limit where SVG bevels them.
 - Diff scores are only measured for files you open.
 

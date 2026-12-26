@@ -18,6 +18,11 @@ export type { PolygonWithHoles }
 
 /** Integer units per tolerance step: Clipper works on integers. */
 const UNITS_PER_TOLERANCE = 16
+/**
+ * The outline is computed this much finer than the tolerance, then curves are
+ * fitted back onto it (fitCurves.ts) within the tolerance.
+ */
+export const FIT_OVERSAMPLE = 8
 
 const END_TYPES: Record<LineCap, EndType> = {
   butt: EndType.Butt,
@@ -48,13 +53,14 @@ export function effectiveStrokeWidth(stroke: StrokeStyle) {
 }
 
 /**
- * @param tolerance max deviation from the true outline, in output units
+ * @param tolerance max deviation of the fitted outline, in output units; the
+ * polygons returned are FIT_OVERSAMPLE times finer than that
  * @param outputScale the converter's scale option (output units per absolute unit)
  */
 export function outlineStroke(stroke: StrokeStyle, tolerance: number, outputScale: number): PolygonWithHoles[] {
   const localScale = maxScaleOf(stroke.transform) * outputScale
   if (!(localScale > 0)) return []
-  const localTolerance = tolerance / localScale
+  const localTolerance = tolerance / localScale / FIT_OVERSAMPLE
   const unitsPerLocal = UNITS_PER_TOLERANCE / localTolerance
 
   const polylines = flattenSubpaths(stroke.localSubpaths, localTolerance)

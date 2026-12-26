@@ -9,6 +9,7 @@
  * between its ends. Where an end falls inside a curve, the curve is split
  * there (exactly, so it looks the same).
  */
+import { fitClosedRing } from './fitCurves'
 import type { PolygonWithHoles } from './clipperPolygons'
 import type { Pt, Seg } from './geom'
 import { pointAt, solve, splitAt, turningPoints } from './segmentMath'
@@ -146,4 +147,16 @@ export function joinPolygons(polygons: PolygonWithHoles[]): Pt[] {
     }
   }
   return joinRings(rings).map((segment) => segment.p0)
+}
+
+/** Finely flattened polygons with holes -> one loop of fitted curves, within `tolerance`. */
+export function joinFittedPolygons(polygons: PolygonWithHoles[], tolerance: number): Seg[] {
+  const rings: Seg[][] = []
+  for (const polygon of polygons) {
+    rings.push(fitClosedRing(polygon.outer, tolerance))
+    for (const hole of polygon.holes) {
+      if (hole.length > 2) rings.push(fitClosedRing(hole, tolerance))
+    }
+  }
+  return joinRings(rings)
 }

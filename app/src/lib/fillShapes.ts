@@ -14,11 +14,12 @@
  * Curves stay curves except in that last case.
  */
 import { Clipper, ClipType, FillRule as ClipperFillRule, PolyTree64, type Paths64 } from '@countertype/clipper2-ts'
-import { joinPolygons, joinRings } from './bridgeHoles'
+import { joinFittedPolygons, joinRings } from './bridgeHoles'
 import { collectPolygons, toClipperPath, type PolygonWithHoles } from './clipperPolygons'
 import { flattenSubpath } from './flatten'
-import { IDENTITY, near, sub, type Pt, type Seg, type Subpath } from './geom'
-import { straightVertices, ZERO, type HwVertex } from './hwVertex'
+import { FIT_OVERSAMPLE } from './strokeOutline'
+import { IDENTITY, near, type Pt, type Seg, type Subpath } from './geom'
+import { cyclicVertices, type HwVertex } from './hwVertex'
 import type { FillRule } from './svgExtract'
 
 export type FillResult = {
@@ -171,8 +172,15 @@ function exactArea(rings: Ring[], fillRule: FillRule, unitsPerUnit: number) {
   return Math.abs(Clipper.areaPaths(union)) / (unitsPerUnit * unitsPerUnit)
 }
 
-function exactPolygons(rings: Ring[], fillRule: FillRule, unitsPerUnit: number): PolygonWithHoles[] {
-  const { paths, rule } = clipperFill(rings, fillRule, unitsPerUnit)
+/** The exact filled area, flattened FIT_OVERSAMPLE times finer than `tolerance` so curves can be fitted back. */
+function exactPolygons(rings: Ring[], fillRule: FillRule, tolerance: number): PolygonWithHoles[] {
+  const fineTolerance = tolerance / FIT_OVERSAMPLE
+  const unitsPerUnit = UNITS_PER_TOLERANCE / fineTolerance
+  const fineRings = rings.map((ring) => {
+    const polyline = flattenSubpath({ segs: ring.segs, closed: true }, fineTolerance)
+    return { ...ring, points: polyline ? polyline.points : ring.points }
+  })
+  const { paths, rule } = clipperFill(fineRings, fillRule, unitsPerUnit)
   const tree = new PolyTree64()
   Clipper.booleanOpWithPolyTree(ClipType.Union, paths, null, tree, rule)
   const polygons: PolygonWithHoles[] = []
@@ -180,17 +188,6 @@ function exactPolygons(rings: Ring[], fillRule: FillRule, unitsPerUnit: number):
   return polygons
 }
 
-/** A closed ring as a cyclic vertex list: vertex k starts segment k. */
-function cyclicVertices(segs: Seg[]): HwVertex[] {
-  return segs.map((segment, index) => {
-    const previous = segs[(index + segs.length - 1) % segs.length]
-    return {
-      p: segment.p0,
-      hin: previous.c2 ? sub(previous.c2, segment.p0) : ZERO,
-      hout: segment.c1 ? sub(segment.c1, segment.p0) : ZERO,
-    }
-  })
-}
 
 /**
  * @param tolerance flattening tolerance in the same units as the subpaths;
@@ -217,9 +214,9 @@ export function fillShapes(subpaths: Subpath[], fillRule: FillRule, tolerance: n
   const crosses = mismatch > AREA_MISMATCH * Math.max(exact, structured) + tolerance * tolerance * rings.length
 
   if (crosses) {
-    const polygons = exactPolygons(rings, fillRule, unitsPerUnit)
+    const polygons = exactPolygons(rings, fillRule, tolerance)
     if (!polygons.length) return { loops: [], flattened: true }
-    return { loops: [straightVertices(joinPolygons(polygons))], flattened: true }
+    return { loops: [cyclicVertices(joinFittedPolygons(polygons, tolerance))], flattened: true }
   }
 
   const kept = rings.filter((ring) => ring.role !== 'redundant').map((ring) => ring.segs)
