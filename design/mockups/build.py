@@ -1,10 +1,8 @@
-import json, pathlib, os
+import pathlib, os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 OUT = pathlib.Path(os.environ.get('MOCKUP_OUT', 'out'))
 OUT.mkdir(exist_ok=True)
 art = open('art.txt', encoding='utf8').read().strip()
-head = open('head.txt', encoding='utf8').read()
-tail = open('tail.txt', encoding='utf8').read()
 
 MONO = "font-family: 'JetBrains Mono', ui-monospace, monospace"
 DISP = "font-family: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif"
@@ -73,9 +71,6 @@ def xml(lines=6, bg='#0c0a0f'):
     code = '&lt;levelXML&gt;\n&lt;info v="1.87" x="300" y="5100" c="11"/&gt;\n&lt;groups&gt;\n&lt;g x="560" y="5304" r="0" ox="-560" oy="-5304"&gt;\n&lt;sh t="4" p0="560" p1="5304" p2="320" p3="208" p8="12575743"&gt;\n&lt;v f="t" id="1" n="14" v0="-160_-104" v1="160_-104" /&gt;'
     code = '\n'.join(code.split('\n')[:lines])
     return f'<pre style="margin: 0; padding: 18px 20px; border-radius: 14px; background: {bg}; color: #9a93a6; {MONO}; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow: hidden">{code}</pre>'
-
-def page(title, body):
-    return head.replace('TITLE', title) + body + '\n' + tail
 
 def root(inner, gap=24, pad='32px 40px'):
     return f'<main style="width: 1440px; height: 960px; box-sizing: border-box; padding: {pad}; background: #0c0a0f; color: #f1ecf6; {DISP}; display: flex; flex-direction: column; gap: {gap}px; overflow: hidden">{inner}</main>'
@@ -167,14 +162,23 @@ v5 = root(f'''
 <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 12px 12px 22px; border-radius: 20px; background: #15121a"><div style="display: flex; gap: 28px; align-items: baseline"><span style="{DISP}; font-size: 22px; font-weight: 700; color: {{{{accent}}}}">0.1% differs</span><span style="{MONO}; font-size: 14px; color: #9a93a6">6 shapes</span><span style="{MONO}; font-size: 14px; color: #9a93a6">59 vertices</span><span style="{MONO}; font-size: 14px; color: #9a93a6">320 by 208</span></div><div style="display: flex; gap: 8px">{btn('Show XML')}{btn('Download')}{btn('Copy LevelXML', True)}</div></div>
 ''', gap=18, pad='28px 36px')
 
-boards = [('Main.dc.html', 'Workbench', v1), ('ViewerFirst.dc.html', 'Viewer first', v2), ('Steps.dc.html', 'Three steps', v3), ('ThreePanes.dc.html', 'Three panes', v4), ('SideBySide.dc.html', 'Side by side', v5)]
-index = {"v": 3, "createdOnFiles": {"v": 1, "at": "2026-12-26T12:00:00Z"}, "title": "svg2hw redesign", "launch": {"view": "canvas"}, "pages": [], "boards": {}, "order": [], "notes": {"t": {"x": 0, "y": -300, "text": "svg2hw redesign, 5 layouts", "kind": "title1", "maxW": 4000}}, "designSystems": []}
-for i, (path, title, body) in enumerate(boards):
-    x = (i % 3) * (1440 + 80)
-    y = (i // 3) * (960 + 120 + 60)
-    index["boards"][path] = {"x": x, "y": y, "w": 1440, "h": 960, "title": f"{i+1}. {title}"}
-    index["order"].append(path)
-    (OUT / path).write_text(page(f"svg2hw {title}", body), encoding='utf8')
-(OUT / 'canvas.json').write_text(json.dumps(index, indent=1), encoding='utf8')
-for p, _, _ in boards:
-    print(p, len((OUT / p).read_text(encoding='utf8')))
+boards = [('Workbench', v1), ('Viewer first', v2), ('Three steps', v3), ('Three panes', v4), ('Side by side', v5)]
+FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap" rel="stylesheet">'
+sections = ''
+for i, (title, body) in enumerate(boards):
+    sections += f'<section id="o{i+1}" style="display: flex; flex-direction: column; gap: 16px"><h2 style="margin: 0; {DISP}; font-size: 28px; font-weight: 700; color: #f1ecf6">{i+1}. {title}</h2>{body}</section>'
+nav = ''.join(f'<a href="#o{i+1}">{i+1}. {t}</a>' for i, (t, _) in enumerate(boards))
+html = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw redesign</title>{FONTS}
+<style>
+body{{margin:0;background:#0c0a0f}}
+a{{color:#c8ff4d}}a:hover{{color:#f1ecf6}}
+button{{font:inherit;border:0;cursor:pointer}}
+input{{font:inherit;border:0}}
+</style></head>
+<body><div style="display: flex; flex-direction: column; gap: 80px; padding: 40px; width: max-content">
+<header style="display: flex; flex-direction: column; gap: 12px"><h1 style="margin: 0; {DISP}; font-size: 40px; color: #f1ecf6">svg2hw redesign, 5 layouts</h1><nav style="display: flex; gap: 24px; {MONO}; font-size: 14px">{nav}</nav></header>
+{sections}
+</div></body></html>"""
+(OUT / 'index.html').write_text(html.replace('{{accent}}', '#c8ff4d'), encoding='utf8')
+print('wrote', OUT / 'index.html')
