@@ -1,10 +1,12 @@
-"""Writes out/index.html: round 24 of the svg2hw redesign, the logo: many fonts, used unchanged.
+"""Writes out/index.html: round 25 of the svg2hw redesign, the logo: square grids, equal letters.
 
-Round 23 feedback: every font looked bad. Since round 22 the fonts were squeezed, stretched or
-re-spaced to make an exact square with aligned columns and equal gaps; distorted letters look
-wrong. Agreed: keep SVG over 2HW, capitals, lime 2, solid and bold; drop the strict geometry and
-use each font exactly as designed (its widths and spacing), lines centered, the line gap equal to
-the average letter gap. The user wants many more fonts and vibes: about 50, grouped by vibe.
+Round 24 feedback: letters must all be the same width (some were wider than the one above or
+below), and the blocks must be squares again (2HW was wider than SVG). So: exact square, columns
+aligned, every gap equal, every letter the same width. Normal fonts have a W about 1.7 times their
+S, so only fonts whose letters are already near-equal are used (monospaced, block, pixel, casual
+mono). Most are too wide for the square, so each letter is set to the column width; fonts are
+left out if a letter drops under 70% or letters differ from each other by more than 20%. Narrow
+cuts of fonts with a width axis (Martian, Inconsolata, Noto Sans Mono, Tektur) need the least.
 fonts.json: outlines from a fontTools script (session scratchpad, not in the repo).
 """
 import json, math, pathlib, os
@@ -139,54 +141,49 @@ def add(group, name, body, view, note, pad):
 
 
 FONT_DATA = json.load(open('fonts.json'))
-LINE_GAP_MIN = .08
+GAP_MIN, GAP_MAX = .08, .3
 
 
 def font_block(font, color=lime2):
-    """SVG over 2HW in the font exactly as designed: its own letter widths and spacing.
+    """SVG over 2HW as an exact square grid: all six letters the same width, every gap the same.
 
-    Each line is centered. The gap between the lines is the average visible gap between
-    neighboring letters (never under 0.08 of the cap height), so the block reads evenly.
-    Returns body and view.
+    The gap starts from the font's own average letter width m0 (square: 3m + 2g = 2h + g, so
+    g = 2h - 3m0), kept between 0.08 and 0.3 of the cap height; then each letter is evened out
+    to the column width m = (2h - g) / 3. Returns body, view and the per-letter scales.
     """
     gl = font['glyphs']
     h = font['cap']
-    rows, gaps = [], []
-    for row in ['SVG', '2HW']:
-        x, placed = 0, []
-        for i, ch in enumerate(row):
-            placed.append((ch, x + gl[ch]['lsb']))
-            if i:
-                prev, px = placed[i - 1]
-                gaps.append(x + gl[ch]['lsb'] - (px + gl[prev]['w']))
-            x += gl[ch]['adv']
-        left = placed[0][1]
-        right = placed[-1][1] + gl[row[-1]]['w']
-        rows.append((placed, left, right - left))
-    v = max(sum(gaps) / len(gaps), LINE_GAP_MIN * h)
-    width = max(r[2] for r in rows)
+    m0 = sum(gl[c]['w'] for c in 'SVG2HW') / 6
+    g = min(max(2 * h - 3 * m0, GAP_MIN * h), GAP_MAX * h)
+    m = (2 * h - g) / 3
+    scales = {ch: m / gl[ch]['w'] for ch in 'SVG2HW'}
     out = ''
-    for r, (placed, left, row_w) in enumerate(rows):
-        shift = (width - row_w) / 2 - left
-        for ch, x in placed:
-            y = r * (h + v) + h - gl[ch]['base']
-            out += f'<path transform="translate({x + shift:.1f} {y:.1f})" d="{gl[ch]["d"]}" fill="{color(ch)}"/>'
-    return out, (0, 0, width, 2 * h + v)
+    for r, row in enumerate(['SVG', '2HW']):
+        for i, ch in enumerate(row):
+            x = i * (m + g)
+            y = r * (h + g) + h - gl[ch]['base']
+            out += f'<path transform="translate({x:.1f} {y:.1f}) scale({scales[ch]:.3f} 1)" d="{gl[ch]["d"]}" fill="{color(ch)}"/>'
+    side = 2 * h + g
+    return out, (0, 0, side, side), scales
 
 
-for font in FONT_DATA:
-    body, view = font_block(font)
-    add(font['group'], font['family'], body, view, font['note'], max(view[2], view[3]) * .07)
+ORDER = ['Coder monospaced', 'Heavy and blocky', 'Playful and casual', 'Retro and pixel', 'Tech and squared']
+for font in sorted(FONT_DATA, key=lambda f: ORDER.index(f['group'])):
+    body, view, scales = font_block(font)
+    low, high = min(scales.values()), max(scales.values())
+    # A font narrower than the square needs keeps its shapes; past these limits it looks squashed.
+    if low < .7 or high / low > 1.2:
+        continue
+    note = font['note'] + (' No change.' if high - low < .01 and abs(low - 1) < .01 else f' Letters at {low * 100:.0f} to {high * 100:.0f}% width.')
+    add(font['group'], font['family'], body, view, note, view[2] * .07)
 
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet">'
 INTROS = {
-    'Monospaced': 'Same-width letters, the family of the favorite (Martian Mono).',
-    'Clean grotesque': 'Plain, modern sans fonts, like most app logos.',
-    'Geometric': 'Built from circles and straight lines, friendly and clean.',
-    'Wide and heavy': 'Broad, bold letters that hold up small.',
-    'Tech and game': 'Angular and squared, closer to games and racing.',
-    'Playful and round': 'Fat, soft, cartoon-adjacent: closest to the Happy Wheels mood.',
-    'Condensed poster': 'Tall and narrow, for contrast.',
+    'Coder monospaced': 'Monospaced coding fonts, the family of the favorite (Martian Mono).',
+    'Heavy and blocky': 'Fat, solid letters that hold up small.',
+    'Playful and casual': 'Softer and friendlier, closer to the Happy Wheels mood.',
+    'Retro and pixel': 'Arcade and old computer.',
+    'Tech and squared': 'Angular, technical, game HUD.',
 }
 
 sections, current, n = '', None, 0
@@ -205,9 +202,9 @@ for group, name, body, view, note, pad in LOGOS:
 sections += '</div></section>'
 
 page = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 24</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 25</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw logo, round 24</h1><p>{n} logos, solid fills only. Each card starts small (64, 32 and 16 px, how it shows as an icon and in a tab), then large.</p></header>
+<header><h1>svg2hw logo, round 25</h1><p>{n} logos, solid fills only. Each card starts small (64, 32 and 16 px, how it shows as an icon and in a tab), then large.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(page, encoding='utf8')

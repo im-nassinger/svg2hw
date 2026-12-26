@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next: the logo.** Mockup round 24 (49 fonts used unchanged, grouped by vibe; strict square dropped) is
+- **Next: the logo.** Mockup round 25 (square grids, equal-width letters, near-monospaced fonts) is
   waiting for the user's verdict. See "The logo so far" below for every rule and rejection.
 - The first screen is done (`a810239`): round 12 option 1, "Same layout, waiting". Before a file
   is loaded the normal layout shows: `ViewerArea` with `file === null` says "Drop an SVG here",
@@ -44,6 +44,11 @@
   the exact square, aligned columns and equal gaps: they force distorted letters. Round 24 uses
   each font exactly as designed (own widths and spacing), lines centered, the line gap equal to
   the average letter gap, 49 fonts in 7 vibe groups. The user wants many varied fonts.
+- Round 24 rejected: letters must all be the same width, and blocks must be squares (2HW was
+  wider than SVG). So the strict rules are back for good. Round 25: only fonts whose letters are
+  near-equal (monospaced, casual mono, pixel); each letter set to the column width; left out if
+  a letter drops under 70% or letters differ by over 20%. Narrow width-axis cuts (Martian 75,
+  Inconsolata, Noto Sans Mono 62.5 and 75) need the least change. 19 logos pass.
 - After the pick: put the logo in the app (the corner wordmark and the favicon).
 
 ## Design rules the user set (keep them)
