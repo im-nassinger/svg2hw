@@ -7,10 +7,8 @@
 - Last session (2026-12-26): performance work, done and verified headless (see "Performance
   (done)"). The user hasn't tried it in a real browser yet: ask them to load the woman SVG
   (`~/Downloads/andsproject-woman-8706492.svg`) and check it feels right.
-- **Nothing from the gradient or performance work is committed** (new files in `app/src/lib`,
-  `app/src/conversion`, `docs/gradients.md`; edits to `svgExtract.ts`, `levelxml.ts`, `fitCurves.ts`,
-  `bridgeHoles.ts`, `App.tsx`, `LevelViewer`, docs; also `design/mockups`). Asked five times with no
-  answer: ask again at the start, before the mockup work piles more changes on top.
+- Everything is committed (`f2be53d` mockups, `cade5f7` gradients and performance). Keep committing
+  each finished change right away, without asking (hard rule in the working-with-me skill).
 - After the mockups: smoother blending between gradient bands ("Smoother blending" below).
 - Check: `cd app && npm test && npx tsc -b && npx oxlint src` (111 tests pass).
 - **Never use Claude artifacts** for previews or mockups: serve a local page and open the localhost
