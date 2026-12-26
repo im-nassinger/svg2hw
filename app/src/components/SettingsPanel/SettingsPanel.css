@@ -1,0 +1,56 @@
+.settings-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  min-height: 100vh;
+  padding: 104px 48px 48px 56px;
+
+  > .wordmark {
+    position: absolute;
+    top: 40px;
+    left: 56px;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  > .content {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .file-name {
+    align-self: flex-start;
+    max-width: 100%;
+    margin-bottom: 28px;
+    overflow: hidden;
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .file-name:hover {
+    color: var(--mute);
+  }
+
+  .warnings {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 24px;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--warn);
+  }
+
+  .copy-bar {
+    margin-top: 32px;
+  }
+}

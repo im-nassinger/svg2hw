@@ -1,0 +1,58 @@
+.compare-line {
+  position: absolute;
+  z-index: 1;
+  width: 0;
+  pointer-events: none;
+
+  /* A light center with dark edges shows on light and dark drawings alike. */
+  .line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -2px;
+    width: 4px;
+    background: var(--on-art);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 1px;
+      width: 2px;
+      background: var(--ink);
+    }
+  }
+
+  .handle {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    border-radius: 50%;
+    background: var(--on-art);
+    backdrop-filter: blur(14px);
+    color: var(--ink);
+    cursor: ew-resize;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

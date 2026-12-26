@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { parseLevel } from '../../lib/levelModel'
 import type { StageTransform } from '../../lib/sourceRaster'
-import { panBy, zoomAt, type ViewTransform } from '../../lib/viewTransform'
+import { panBy, visibleRect, zoomAt, type ScreenRect, type ViewTransform } from '../../lib/viewTransform'
+import { CompareLine } from './CompareLine'
 import { useViewerScene, VIEWER_BACKGROUND, type ViewerMode } from './useViewerScene'
-import { ViewerToolbar } from './ViewerToolbar'
+import { ViewSwitch } from './ViewSwitch'
 import './LevelViewer.css'
 
 type LevelViewerProps = {
@@ -12,33 +13,46 @@ type LevelViewerProps = {
   stageTransform: StageTransform
   /** Changes when another file is loaded: the view fits the new drawing. */
   documentKey: string
-  onMismatch?: (ratio: number | null) => void
   /** A newer conversion is running; the view still shows this one. */
   converting?: boolean
 }
 
 const WHEEL_ZOOM_STEP = 1.0015
+const SWITCH_GAP = 20
+const SWITCH_HEIGHT = 46
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
   return target.closest('input, textarea, select, [contenteditable="true"]') !== null
 }
 
+/** The switch sits on the drawing's bottom edge, but never lower than the viewer allows. */
+function switchPosition(rect: ScreenRect | null, frameWidth: number, frameHeight: number) {
+  if (!rect) return { left: frameWidth / 2, top: frameHeight - SWITCH_GAP - SWITCH_HEIGHT }
+
+  const centerX = (rect.left + rect.right) / 2
+  const top = rect.bottom - SWITCH_GAP - SWITCH_HEIGHT
+  const lowest = frameHeight - SWITCH_GAP - SWITCH_HEIGHT
+  return { left: centerX, top: Math.min(top, lowest) }
+}
+
 /**
- * The level as the game draws it, with the source SVG and a pixel diff in the
- * same view. Wheel zooms, drag pans, double click fits.
- * Keys: G game, S source, D diff, H handles, F fit.
+ * The level as the game draws it, next to the source SVG, with a pixel diff.
+ * Wheel zooms, drag pans, double click fits.
+ * Keys: C compare, G game, S source, D diff, H handles, F fit.
  */
-export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMismatch, converting = false }: LevelViewerProps) {
+export function LevelViewer({ xml, svgText, stageTransform, documentKey, converting = false }: LevelViewerProps) {
   const frame = useRef<HTMLDivElement>(null)
   const gameLayer = useRef<HTMLDivElement>(null)
   const overlayCanvas = useRef<HTMLCanvasElement>(null)
   const refs = useMemo(() => ({ frame, gameLayer, overlayCanvas }), [])
 
-  const [mode, setMode] = useState<ViewerMode>('game')
+  const [mode, setMode] = useState<ViewerMode>('compare')
   const [showHandles, setShowHandles] = useState(false)
   const [userView, setUserView] = useState<ViewTransform | null>(null)
   const [viewOwner, setViewOwner] = useState(documentKey)
+  /** Where the compare line is, as a share of the drawing's visible width. */
+  const [lineShare, setLineShare] = useState(0.5)
 
   // A new document drops the user's zoom (state reset during render, no effect needed).
   if (viewOwner !== documentKey) {
@@ -47,12 +61,21 @@ export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMisma
   }
 
   const model = useMemo(() => parseLevel(xml), [xml])
-  const { fitted, mismatch } = useViewerScene(refs, { model, svgText, stageTransform, mode, showHandles, view: userView })
+  const { size, fitted, contentBounds, mismatch } = useViewerScene(refs, { model, svgText, stageTransform, mode, showHandles, view: userView })
   const view = userView ?? fitted
 
-  useEffect(() => {
-    onMismatch?.(mismatch)
-  }, [mismatch, onMismatch])
+  let drawingRect: ScreenRect | null = null
+  if (contentBounds && view) drawingRect = visibleRect(contentBounds, view, size.width, size.height)
+
+  let lineX = size.width / 2
+  if (drawingRect) lineX = drawingRect.left + lineShare * (drawingRect.right - drawingRect.left)
+
+  const moveLine = (newLineX: number) => {
+    if (!drawingRect) return
+    const width = Math.max(drawingRect.right - drawingRect.left, 1)
+    const share = (newLineX - drawingRect.left) / width
+    setLineShare(Math.min(1, Math.max(0, share)))
+  }
 
   // Wheel needs a non-passive listener to stop the page from scrolling.
   useEffect(() => {
@@ -72,6 +95,7 @@ export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMisma
     const onKey = (event: KeyboardEvent) => {
       if (isTyping(event.target) || event.ctrlKey || event.metaKey || event.altKey) return
       const key = event.key.toLowerCase()
+      if (key === 'c') setMode('compare')
       if (key === 'g') setMode('game')
       if (key === 's') setMode('source')
       if (key === 'd') setMode('diff')
@@ -104,18 +128,13 @@ export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMisma
   }
 
   const overlayVisible = mode !== 'game'
+  const comparing = mode === 'compare' && drawingRect !== null
+  // In compare mode the source shows only left of the line.
+  const overlayStyle = comparing ? { clipPath: `inset(0 ${size.width - lineX}px 0 0)` } : undefined
+  const switchStyle = switchPosition(drawingRect, size.width, size.height)
 
   return (
     <div className="level-viewer">
-      <ViewerToolbar
-        mode={mode}
-        onMode={setMode}
-        showHandles={showHandles}
-        onShowHandles={setShowHandles}
-        onFit={() => setUserView(null)}
-        mismatch={mismatch}
-        zoom={view ? view.scale : null}
-      />
       <div
         ref={frame}
         className="frame"
@@ -123,19 +142,21 @@ export function LevelViewer({ xml, svgText, stageTransform, documentKey, onMisma
         onPointerDown={onPointerDown}
         onDoubleClick={() => setUserView(null)}
       >
-        <canvas ref={overlayCanvas} className="layer" hidden={!overlayVisible} aria-label="Source or difference" />
         <div ref={gameLayer} className="layer" />
+        <canvas ref={overlayCanvas} className="layer" hidden={!overlayVisible} style={overlayStyle} aria-label="Source or difference" />
+        {comparing && drawingRect && <CompareLine rect={drawingRect} lineX={lineX} onMove={moveLine} />}
+        <ViewSwitch mode={mode} onMode={setMode} mismatch={mismatch} style={switchStyle} />
         {converting && (
           <p className="converting" role="status">
             Converting
           </p>
         )}
+        {model.problems.length > 0 && (
+          <ul className="problems">
+            {model.problems.map((problem) => <li key={problem}>{problem}</li>)}
+          </ul>
+        )}
       </div>
-      {model.problems.length > 0 && (
-        <ul className="problems">
-          {model.problems.map((problem) => <li key={problem}>{problem}</li>)}
-        </ul>
-      )}
     </div>
   )
 }

@@ -43,3 +43,24 @@ export function zoomAt(view: ViewTransform, factor: number, screenX: number, scr
 export function panBy(view: ViewTransform, dx: number, dy: number): ViewTransform {
   return { scale: view.scale, x: view.x + dx, y: view.y + dy }
 }
+
+export type ScreenRect = {
+  left: number
+  top: number
+  right: number
+  bottom: number
+}
+
+/** Where stage bounds land in the viewer, cut to the viewer's own width and height. */
+export function visibleRect(bounds: Bounds, view: ViewTransform, width: number, height: number): ScreenRect {
+  const left = bounds.minX * view.scale + view.x
+  const top = bounds.minY * view.scale + view.y
+  const right = bounds.maxX * view.scale + view.x
+  const bottom = bounds.maxY * view.scale + view.y
+  return {
+    left: Math.max(0, left),
+    top: Math.max(0, top),
+    right: Math.min(width, right),
+    bottom: Math.min(height, bottom),
+  }
+}

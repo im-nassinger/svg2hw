@@ -393,7 +393,7 @@ export function buildLevelXml(items: ArtSource[], opts: BuildOptions): BuildResu
   const xml = `<levelXML>\n${info}\n${body}\n</levelXML>`
 
   if (shapes.length > 10000) warnings.push(`${shapes.length} art shapes is over the editor's art limit of 10,000`)
-  if (W > 20000 || H > 10000) warnings.push('The drawing is bigger than the 20000 x 10000 stage. Lower the scale')
+  if (W > 20000 || H > 10000) warnings.push('The drawing is bigger than the 20000 by 10000 stage. Make Width and Height smaller')
   const stageTransform = { scale: s, x: opts.x - bb.minX, y: opts.y - bb.minY }
   return {
     xml,

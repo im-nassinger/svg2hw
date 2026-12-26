@@ -1,0 +1,72 @@
+.setting-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 40px;
+
+  .label {
+    color: var(--mute);
+  }
+
+  .control {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+  }
+
+  &.inactive .label,
+  &.inactive .control {
+    opacity: 0.4;
+  }
+
+  /* The tip opens to the left of the column, over the drawing, so it gets a backing. */
+  .tip {
+    position: absolute;
+    top: 50%;
+    right: calc(100% + 24px);
+    z-index: 10;
+    width: 280px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: var(--raised);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(6px, -50%);
+    transition:
+      opacity 0.15s ease,
+      transform 0.15s ease,
+      visibility 0s linear 0.15s;
+    pointer-events: none;
+  }
+
+  &:hover .tip,
+  &:focus-within .tip {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(0, -50%);
+    transition:
+      opacity 0.15s ease 0.35s,
+      transform 0.15s ease 0.35s,
+      visibility 0s linear 0.35s;
+  }
+}
+
+@media (max-width: 900px) {
+  .setting-row .tip {
+    top: auto;
+    bottom: calc(100% + 4px);
+    right: 0;
+    transform: translate(0, 6px);
+  }
+
+  .setting-row:hover .tip,
+  .setting-row:focus-within .tip {
+    transform: translate(0, 0);
+  }
+}

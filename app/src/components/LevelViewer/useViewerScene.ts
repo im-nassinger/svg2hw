@@ -4,13 +4,14 @@ import { installGameTriangulation } from '../../lib/gameTriangulation'
 import type { LevelModel } from '../../lib/levelModel'
 import { diffImages } from '../../lib/pixelDiff'
 import { rasterizeSource, type StageTransform } from '../../lib/sourceRaster'
-import { fitView, type ViewTransform } from '../../lib/viewTransform'
+import { fitView, type Bounds, type ViewTransform } from '../../lib/viewTransform'
 
-export type ViewerMode = 'game' | 'source' | 'diff'
+/** compare: the source left of a line, the game render right of it. */
+export type ViewerMode = 'compare' | 'game' | 'source' | 'diff'
 
-/** Same light backdrop for both renders, whatever the page theme, so they compare. */
-export const VIEWER_BACKGROUND = '#ececea'
-const BACKGROUND_RGB: [number, number, number] = [0xec, 0xec, 0xea]
+/** The page's own background, behind both renders, so the drawing sits on the page and they compare. */
+export const VIEWER_BACKGROUND = '#0c0a0f'
+const BACKGROUND_RGB: [number, number, number] = [0x0c, 0x0a, 0x0f]
 const SETTLE_MS = 120
 
 type SceneInput = {
@@ -29,6 +30,10 @@ type SceneRefs = {
   overlayCanvas: RefObject<HTMLCanvasElement | null>
 }
 
+function showsGameArt(mode: ViewerMode) {
+  return mode === 'game' || mode === 'compare'
+}
+
 function readGamePixels(scene: GameScene, width: number, height: number) {
   const scratch = document.createElement('canvas')
   scratch.width = width
@@ -43,14 +48,15 @@ function readGamePixels(scene: GameScene, width: number, height: number) {
 
 /**
  * Owns the Pixi scene and keeps the overlay (source or diff) in step with it.
- * Returns the frame size, a fitted view for the current content, and the
- * mismatch ratio of the last comparison.
+ * Returns the frame size, a fitted view for the current content, the
+ * content's stage bounds, and the mismatch ratio of the last comparison.
  */
 export function useViewerScene(refs: SceneRefs, input: SceneInput) {
   const sceneRef = useRef<GameScene | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [mismatch, setMismatch] = useState<number | null>(null)
   const [fitted, setFitted] = useState<ViewTransform | null>(null)
+  const [contentBounds, setContentBounds] = useState<Bounds | null>(null)
   // Fills need the game's tessellator (WASM) before anything is drawn.
   const [ready, setReady] = useState(false)
 
@@ -89,6 +95,7 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
     if (!scene) return
     scene.setLevel(input.model)
     const bounds = scene.contentBounds()
+    setContentBounds(bounds)
     if (bounds && size.width > 0) setFitted(fitView(bounds, size.width, size.height))
   }, [input.model, size, ready])
 
@@ -100,7 +107,7 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
     if (!scene || !view || size.width === 0) return
     scene.resize(size.width, size.height)
     scene.setView(view)
-    scene.setArtVisible(input.mode === 'game')
+    scene.setArtVisible(showsGameArt(input.mode))
     scene.setShowHandles(input.showHandles)
     scene.render()
   }, [view, size, input.mode, input.showHandles, input.model, ready])
@@ -133,7 +140,7 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
       scene.setShowHandles(false)
       scene.render()
       const game = readGamePixels(scene, sourceCanvas.width, sourceCanvas.height)
-      scene.setArtVisible(input.mode === 'game')
+      scene.setArtVisible(showsGameArt(input.mode))
       scene.setShowHandles(input.showHandles)
       scene.render()
 
@@ -157,5 +164,5 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
     }
   }, [view, size, input.mode, input.showHandles, input.model, input.svgText, input.stageTransform, refs.overlayCanvas, ready])
 
-  return { size, fitted, mismatch }
+  return { size, fitted, contentBounds, mismatch }
 }

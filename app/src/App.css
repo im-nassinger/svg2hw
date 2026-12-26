@@ -1,0 +1,23 @@
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 480px;
+  min-height: 100vh;
+
+  /* The drawing stays in place while the page scrolls past a long column. */
+  > .viewer-area {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+}
+
+@media (max-width: 900px) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+
+    > .viewer-area {
+      position: relative;
+      height: 70vh;
+    }
+  }
+}

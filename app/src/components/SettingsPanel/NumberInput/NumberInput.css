@@ -1,0 +1,28 @@
+.number-input {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+
+  input {
+    width: 96px;
+    padding: 4px 0;
+    text-align: right;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    outline: none;
+    cursor: text;
+  }
+
+  input:hover:not(:focus) {
+    color: var(--mute);
+  }
+
+  input::placeholder {
+    color: var(--faint);
+  }
+
+  .unit {
+    color: var(--faint);
+    font-size: 13px;
+  }
+}

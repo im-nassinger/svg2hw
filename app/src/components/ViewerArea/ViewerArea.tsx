@@ -1,0 +1,45 @@
+import type { LoadedFile } from '../../files/svgFiles'
+import type { BuildResult } from '../../lib/levelxml'
+import { LevelViewer } from '../LevelViewer'
+import './ViewerArea.css'
+
+type ViewerAreaProps = {
+  file: LoadedFile
+  result: BuildResult | null
+  converting: boolean
+  error: string | null
+}
+
+/** The drawing, or what stands in for it: an error, or the first conversion still running. */
+export function ViewerArea({ file, result, converting, error }: ViewerAreaProps) {
+  if (error) {
+    return (
+      <section className="viewer-area">
+        <p className="message error">{error}</p>
+      </section>
+    )
+  }
+
+  if (!result) {
+    const waitingText = converting ? 'Converting' : ''
+    return (
+      <section className="viewer-area">
+        <p className="message waiting" role="status">
+          {waitingText}
+        </p>
+      </section>
+    )
+  }
+
+  return (
+    <section className="viewer-area">
+      <LevelViewer
+        xml={result.xml}
+        svgText={file.text}
+        stageTransform={result.stageTransform}
+        documentKey={file.name + file.text.length}
+        converting={converting}
+      />
+    </section>
+  )
+}

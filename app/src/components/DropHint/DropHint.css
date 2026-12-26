@@ -1,0 +1,14 @@
+.drop-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(12 10 15 / 0.82);
+  backdrop-filter: blur(6px);
+  font-size: clamp(40px, 6vw, 72px);
+  font-weight: 600;
+  letter-spacing: -0.04em;
+  pointer-events: none;
+}

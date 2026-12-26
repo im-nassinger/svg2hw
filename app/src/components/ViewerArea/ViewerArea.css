@@ -1,0 +1,29 @@
+.viewer-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+
+  .message {
+    max-width: 480px;
+    padding: 40px;
+    font-size: 17px;
+    text-align: center;
+  }
+
+  .error {
+    color: var(--error);
+  }
+
+  .waiting {
+    color: var(--mute);
+    animation: viewer-area-pulse 1.2s ease-in-out infinite;
+  }
+}
+
+@keyframes viewer-area-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}

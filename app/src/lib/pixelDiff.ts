@@ -31,9 +31,12 @@ const INK_THRESHOLD = 24
 const COLOR_THRESHOLD = 0.02
 /** OKLab distance drawn white in the heatmap. */
 const HEAT_FULL = 0.15
-/** The heatmap's colors from no difference to HEAT_FULL, evenly spaced. */
+/**
+ * The heatmap's colors from no difference to HEAT_FULL, evenly spaced. It starts at the
+ * page's background, so matching areas blend into the page.
+ */
 export const HEAT_STOPS: [number, number, number][] = [
-  [0, 0, 0],
+  [12, 10, 15],
   [90, 20, 120],
   [220, 40, 40],
   [250, 200, 40],

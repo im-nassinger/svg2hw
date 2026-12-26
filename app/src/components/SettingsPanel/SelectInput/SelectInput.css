@@ -1,0 +1,40 @@
+.select-input {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+
+  select {
+    appearance: none;
+    padding: 4px 18px 4px 0;
+    text-align: right;
+    font-weight: 500;
+    outline: none;
+    cursor: pointer;
+  }
+
+  select:hover,
+  select:focus-visible {
+    color: var(--mute);
+  }
+
+  option {
+    background: var(--raised);
+    color: var(--ink);
+  }
+
+  svg {
+    position: absolute;
+    right: 0;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+  }
+
+  path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

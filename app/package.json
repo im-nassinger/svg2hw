@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@countertype/clipper2-ts": "^1.5.4",
-    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.0",
     "pixi.js": "^6.5.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

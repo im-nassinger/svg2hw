@@ -1,0 +1,12 @@
+.on-off-input {
+  padding: 4px 0;
+  font-weight: 500;
+
+  &[aria-checked='false'] {
+    color: var(--faint);
+  }
+
+  &:hover {
+    color: var(--mute);
+  }
+}
