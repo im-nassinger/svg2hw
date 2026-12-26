@@ -47,16 +47,4 @@
   .file-actions {
     margin-top: 32px;
   }
-
-  .warnings {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 24px;
-    padding: 0;
-    list-style: none;
-    font-size: 13px;
-    line-height: 1.45;
-    color: var(--warn);
-  }
 }

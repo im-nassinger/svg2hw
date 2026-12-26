@@ -1,0 +1,24 @@
+.view-counts {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--on-art);
+  backdrop-filter: blur(14px);
+  color: var(--mute);
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: default;
+
+  b {
+    color: var(--ink);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+}

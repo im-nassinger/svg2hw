@@ -9,10 +9,11 @@ type ViewerAreaProps = {
   result: BuildResult | null
   converting: boolean
   error: string | null
+  warnings: string[]
 }
 
 /** The drawing, or what stands in for it: a request for a file, an error, or the first conversion running. */
-export function ViewerArea({ file, result, converting, error }: ViewerAreaProps) {
+export function ViewerArea({ file, result, converting, error, warnings }: ViewerAreaProps) {
   if (!file) {
     return (
       <section className="viewer-area">
@@ -45,14 +46,23 @@ export function ViewerArea({ file, result, converting, error }: ViewerAreaProps)
   }
 
   return (
-    <section className="viewer-area">
-      <LevelViewer
-        xml={result.xml}
-        svgText={file.text}
-        stageTransform={result.stageTransform}
-        documentKey={file.name + file.text.length}
-        converting={converting}
-      />
+    <section className="viewer-area with-drawing">
+      <div className="stage">
+        <LevelViewer
+          xml={result.xml}
+          svgText={file.text}
+          stageTransform={result.stageTransform}
+          documentKey={file.name + file.text.length}
+          shapeCount={result.shapes}
+          vertexCount={result.vertices}
+          converting={converting}
+        />
+      </div>
+      {warnings.length > 0 && (
+        <ul className="warnings">
+          {warnings.map((warning) => <li key={warning}>{warning}</li>)}
+        </ul>
+      )}
     </section>
   )
 }

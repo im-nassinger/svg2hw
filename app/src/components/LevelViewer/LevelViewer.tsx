@@ -4,7 +4,9 @@ import type { StageTransform } from '../../lib/sourceRaster'
 import { panBy, visibleRect, zoomAt, type ScreenRect, type ViewTransform } from '../../lib/viewTransform'
 import { CompareLine } from './CompareLine'
 import { useViewerScene, VIEWER_BACKGROUND, type ViewerMode } from './useViewerScene'
+import { ViewCounts } from './ViewCounts'
 import { ViewSwitch } from './ViewSwitch'
+import { ViewTools } from './ViewTools'
 import './LevelViewer.css'
 
 type LevelViewerProps = {
@@ -13,6 +15,8 @@ type LevelViewerProps = {
   stageTransform: StageTransform
   /** Changes when another file is loaded: the view fits the new drawing. */
   documentKey: string
+  shapeCount: number
+  vertexCount: number
   /** A newer conversion is running; the view still shows this one. */
   converting?: boolean
 }
@@ -41,7 +45,8 @@ function switchPosition(rect: ScreenRect | null, frameWidth: number, frameHeight
  * Wheel zooms, drag pans, double click fits.
  * Keys: C compare, G game, S source, D diff, H handles, F fit.
  */
-export function LevelViewer({ xml, svgText, stageTransform, documentKey, converting = false }: LevelViewerProps) {
+export function LevelViewer(props: LevelViewerProps) {
+  const { xml, svgText, stageTransform, documentKey, shapeCount, vertexCount, converting = false } = props
   const frame = useRef<HTMLDivElement>(null)
   const gameLayer = useRef<HTMLDivElement>(null)
   const overlayCanvas = useRef<HTMLCanvasElement>(null)
@@ -145,6 +150,8 @@ export function LevelViewer({ xml, svgText, stageTransform, documentKey, convert
         <div ref={gameLayer} className="layer" />
         <canvas ref={overlayCanvas} className="layer" hidden={!overlayVisible} style={overlayStyle} aria-label="Source or difference" />
         {comparing && drawingRect && <CompareLine rect={drawingRect} lineX={lineX} onMove={moveLine} />}
+        <ViewCounts shapes={shapeCount} vertices={vertexCount} />
+        <ViewTools zoom={view ? view.scale : null} showHandles={showHandles} onShowHandles={setShowHandles} onFit={() => setUserView(null)} />
         <ViewSwitch mode={mode} onMode={setMode} mismatch={mismatch} style={switchStyle} />
         {converting && (
           <p className="converting" role="status">

@@ -13,6 +13,11 @@
   arrows, Home, End, Enter, Escape, outside click), no native `<select>` left. Options may carry a
   `preview`: Strokes shows `StrokePreview` (thick, thin or no outline), Gradients (now a select:
   Bands, One color) shows `GradientPreview`. A row's tip hides while its list is open.
+- **Viewer pills and warnings** (done): `ViewCounts` (shapes, vertices) at the drawing's top left,
+  `ViewTools` (zoom %, Handles toggle, Fit) at its top right, "Converting" moved to the top center.
+  Warnings left the column: a centered strip under the drawing in `ViewerArea` (the viewer shrinks
+  to make room). Settings order: Placement, X, Y before Width, Height. Options page script:
+  `scripts/headless/viewer-options.ts` (user picked 4).
 - **Next**: ask whether to make `app/public/og.png` (social preview, 1200 by 630) with the logo; then
   smoother blending between gradient bands (section below).
 - Mockup lesson: show only the part being decided, at real size, a "Now" card first, and options
@@ -78,7 +83,7 @@
   Game / Diff with the mismatch %) sits on the drawing's bottom edge; the drawing's screen rect comes
   from `visibleRect` in `lib/viewTransform.ts`. Viewer background and the diff heatmap's "same"
   color are the page background.
-- `SettingsPanel`: wordmark, file name (button, opens another SVG), `SettingsList`, warnings,
+- `SettingsPanel`: logo, file name (button, opens another SVG), `SettingsList`,
   `CopyBar` ("Copy LevelXML" and a download icon). Rows: Strokes (select), Stroke precision,
   Gradients (select), Color step, Width, Height, Placement (select), X, Y, ID offset, Group, Merge
   colors, Decimals. Each row shows a tooltip on hover or focus (`SettingRow`, left of the column).

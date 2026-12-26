@@ -14,12 +14,11 @@ type SettingsPanelProps = {
   onChange: (changes: Partial<BuildOptions>) => void
   naturalSize: DrawingSize | null
   xml: string | null
-  warnings: string[]
 }
 
 /** The column beside the drawing: which file, every setting, and Copy. */
 export function SettingsPanel(props: SettingsPanelProps) {
-  const { fileName, onOpenFile, onExample, options, onChange, naturalSize, xml, warnings } = props
+  const { fileName, onOpenFile, onExample, options, onChange, naturalSize, xml } = props
 
   if (fileName === null) {
     return (
@@ -44,11 +43,6 @@ export function SettingsPanel(props: SettingsPanelProps) {
           {fileName}
         </button>
         <SettingsList options={options} onChange={onChange} naturalSize={naturalSize} />
-        {warnings.length > 0 && (
-          <ul className="warnings">
-            {warnings.map((warning) => <li key={warning}>{warning}</li>)}
-          </ul>
-        )}
         <CopyBar xml={xml} fileName={fileName} />
       </div>
     </aside>

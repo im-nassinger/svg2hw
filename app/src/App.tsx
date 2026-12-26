@@ -52,7 +52,7 @@ export function App() {
 
   return (
     <div className="app">
-      <ViewerArea file={file} result={result} converting={conversion.converting} error={error} />
+      <ViewerArea file={file} result={result} converting={conversion.converting} error={error} warnings={warnings} />
       <SettingsPanel
         fileName={file?.name ?? null}
         onOpenFile={openFile}
@@ -61,7 +61,6 @@ export function App() {
         onChange={changeOptions}
         naturalSize={naturalSize}
         xml={result?.xml ?? null}
-        warnings={warnings}
       />
       {dragging && <DropHint />}
     </div>
