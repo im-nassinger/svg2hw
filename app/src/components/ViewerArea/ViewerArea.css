@@ -37,7 +37,10 @@
     text-align: center;
   }
 
-  .drop-ask {
+  /* The whole empty area is the button, so a click anywhere opens the file picker. */
+  > .drop-ask {
+    position: absolute;
+    inset: 0;
     padding: 40px;
     font-size: clamp(44px, 5vw, 72px);
     font-weight: 600;
@@ -45,6 +48,11 @@
     line-height: 0.95;
     text-align: center;
     color: var(--faint);
+    transition: color 0.15s ease;
+  }
+
+  > .drop-ask:hover {
+    color: var(--mute);
   }
 
   .error {

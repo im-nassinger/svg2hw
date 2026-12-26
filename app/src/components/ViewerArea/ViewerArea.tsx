@@ -10,18 +10,20 @@ type ViewerAreaProps = {
   converting: boolean
   error: string | null
   warnings: string[]
+  /** Opens the file picker: the empty area is also a button, not only a drop target. */
+  onOpenFile: () => void
 }
 
 /** The drawing, or what stands in for it: a request for a file, an error, or the first conversion running. */
-export function ViewerArea({ file, result, converting, error, warnings }: ViewerAreaProps) {
+export function ViewerArea({ file, result, converting, error, warnings, onOpenFile }: ViewerAreaProps) {
   if (!file) {
     return (
       <section className="viewer-area">
-        <p className="drop-ask">
+        <button type="button" className="drop-ask" onClick={onOpenFile}>
           Drop an SVG
           <br />
           here
-        </p>
+        </button>
       </section>
     )
   }

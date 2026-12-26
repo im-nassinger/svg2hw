@@ -52,7 +52,7 @@ export function App() {
 
   return (
     <div className="app">
-      <ViewerArea file={file} result={result} converting={conversion.converting} error={error} warnings={warnings} />
+      <ViewerArea file={file} result={result} converting={conversion.converting} error={error} warnings={warnings} onOpenFile={openFile} />
       <SettingsPanel
         fileName={file?.name ?? null}
         onOpenFile={openFile}

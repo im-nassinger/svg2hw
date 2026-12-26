@@ -30,6 +30,13 @@
 body {
   margin: 0;
   min-height: 100vh;
+  /* An app, not a document: only the fields you type in select text. */
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
 }
 
 /* A thin scrollbar in the page's colors instead of the system one. */
