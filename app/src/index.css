@@ -32,6 +32,31 @@ body {
   min-height: 100vh;
 }
 
+/* A thin scrollbar in the page's colors instead of the system one. */
+html {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(241 236 246 / 0.16) transparent;
+}
+
+/* Browsers without scrollbar-color (Safari). */
+::-webkit-scrollbar {
+  width: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid var(--bg);
+  border-radius: 999px;
+  background: rgb(241 236 246 / 0.16);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(241 236 246 / 0.3);
+}
+
 button,
 input,
 select,
