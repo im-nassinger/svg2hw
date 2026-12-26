@@ -1,0 +1,38 @@
+.level-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  .frame {
+    position: relative;
+    height: min(70vh, 640px);
+    min-height: 320px;
+    overflow: hidden;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .frame:active {
+    cursor: grabbing;
+  }
+
+  .layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .layer[hidden] {
+    display: none;
+  }
+
+  .problems {
+    margin: 0;
+    padding: 0 0 0 1.2em;
+    font-size: 13px;
+    color: var(--error);
+  }
+}

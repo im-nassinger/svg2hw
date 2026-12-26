@@ -1,0 +1,41 @@
+.file-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 240px;
+  overflow-y: auto;
+  font-size: 12px;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 6px;
+  }
+
+  li.active {
+    background: var(--well);
+  }
+
+  .name {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .score {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .remove {
+    color: var(--muted);
+  }
+
+  .remove:hover {
+    color: var(--ink);
+  }
+}

@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { NumberField, Section, Segmented, Toggle } from './components/controls'
-import { DropZone } from './components/DropZone'
+import { DropZone, type LoadedFile } from './components/DropZone'
+import { FileList } from './components/FileList'
+import { LevelViewer } from './components/LevelViewer'
 import { Logo } from './components/Logo'
-import { LevelPreview, SourcePreview } from './components/Previews'
 import { EXAMPLE_SVG } from './example'
 import { buildLevelXml, DEFAULT_OPTIONS, highestArtId, type BuildOptions } from './lib/levelxml'
 import { extractSvg, type Extracted } from './lib/svgExtract'
@@ -10,7 +11,10 @@ import { extractSvg, type Extracted } from './lib/svgExtract'
 const fmtSize = (n: number) => (Math.round(n * 10) / 10).toLocaleString()
 
 export default function App() {
-  const [file, setFile] = useState<{ name: string; text: string } | null>(null)
+  const [files, setFiles] = useState<LoadedFile[]>([])
+  const [selected, setSelected] = useState(0)
+  const [mismatches, setMismatches] = useState<Record<string, number>>({})
+  const file = files[selected] ?? null
   const [opts, setOpts] = useState<BuildOptions>(DEFAULT_OPTIONS)
   const [levelForIds, setLevelForIds] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -33,10 +37,42 @@ export default function App() {
     data?.viewBox && data.declaredSize ? data.declaredSize.width / data.viewBox.width : null
   const showUnitScale = svgUnitScale !== null && Math.abs(svgUnitScale - 1) > 1e-3
 
-  const loadFile = (name: string, text: string) => {
-    setFile({ name, text })
+  const addFiles = (added: LoadedFile[]) => {
+    setFiles((current) => {
+      const addedNames = new Set(added.map((f) => f.name))
+      const kept = current.filter((f) => !addedNames.has(f.name))
+      const next = [...kept, ...added]
+      setSelected(next.findIndex((f) => f.name === added[0].name))
+      return next
+    })
     setCopied(false)
   }
+
+  const removeFile = (index: number) => {
+    setFiles((current) => current.filter((_, i) => i !== index))
+    setSelected((current) => Math.max(0, index < current ? current - 1 : Math.min(current, files.length - 2)))
+  }
+
+  const fileName = file?.name
+  const recordMismatch = useCallback(
+    (ratio: number | null) => {
+      if (ratio === null || !fileName) return
+      setMismatches((current) => (current[fileName] === ratio ? current : { ...current, [fileName]: ratio }))
+    },
+    [fileName],
+  )
+
+  // [ and ] step through the loaded files.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target?.closest('input, textarea')) return
+      if (event.key === '[') setSelected((current) => Math.max(0, current - 1))
+      if (event.key === ']') setSelected((current) => Math.min(files.length - 1, current + 1))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [files.length])
 
   const copy = async () => {
     if (!result) return
@@ -66,7 +102,20 @@ export default function App() {
 
       <main className="layout">
         <aside className="panel">
-          <DropZone fileName={file?.name ?? null} onFile={loadFile} onExample={() => loadFile('example.svg', EXAMPLE_SVG)} />
+          <DropZone
+            fileName={file?.name ?? null}
+            onFiles={addFiles}
+            onExample={() => addFiles([{ name: 'example.svg', text: EXAMPLE_SVG }])}
+          />
+          {files.length > 1 && (
+            <FileList
+              names={files.map((f) => f.name)}
+              selected={selected}
+              mismatches={mismatches}
+              onSelect={setSelected}
+              onRemove={removeFile}
+            />
+          )}
 
           <Section title="Placement">
             <Segmented
@@ -112,14 +161,29 @@ export default function App() {
               value={opts.strokes}
               onChange={(v) => set('strokes', v)}
               options={[
+                { value: 'shape', label: 'Full width' },
+                { value: 'thin', label: '1px line' },
                 { value: 'ignore', label: 'Ignore' },
-                { value: 'outline', label: 'Thin outline' },
               ]}
             />
-            {opts.strokes === 'outline' && (
+            {opts.strokes === 'shape' && (
+              <>
+                <p className="hint">
+                  Each stroke becomes filled art at its real width, with its caps, joins and dashes.
+                </p>
+                <NumberField
+                  label="Stroke precision (px)"
+                  value={opts.strokeTolerance}
+                  step={0.05}
+                  min={0.01}
+                  onChange={(v) => set('strokeTolerance', v)}
+                />
+              </>
+            )}
+            {opts.strokes === 'thin' && (
               <p className="hint">
-                Art outlines are always 1px. Stroke-only paths become unfilled outlines. Bridges between subpaths
-                {opts.placement === 'shared' ? ' and the frame spikes' : ''} may show as thin lines.
+                The game's own outline, always 1px. Stroke-only paths become open lines. On filled shapes, bridges
+                between subpaths{opts.placement === 'shared' ? ' and the frame spikes' : ''} may show as thin lines.
               </p>
             )}
           </Section>
@@ -176,20 +240,13 @@ export default function App() {
 
           {file && data && result && (
             <>
-              <div className="previews">
-                <figure className="tile">
-                  <figcaption>Source</figcaption>
-                  <div className="tile-body">
-                    <SourcePreview svgText={file.text} />
-                  </div>
-                </figure>
-                <figure className="tile">
-                  <figcaption>Level preview</figcaption>
-                  <div className="tile-body">
-                    <LevelPreview xml={result.xml} />
-                  </div>
-                </figure>
-              </div>
+              <LevelViewer
+                xml={result.xml}
+                svgText={file.text}
+                stageTransform={result.stageTransform}
+                documentKey={file.name}
+                onMismatch={recordMismatch}
+              />
 
               <dl className="stats">
                 <Stat label="shapes" value={result.shapes.toLocaleString()} warn={result.shapes > 10000} />

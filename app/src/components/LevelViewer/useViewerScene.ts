@@ -1,0 +1,148 @@
+import { useEffect, useRef, useState, type RefObject } from 'react'
+import { GameScene } from '../../lib/GameScene'
+import type { LevelModel } from '../../lib/levelModel'
+import { diffImages } from '../../lib/pixelDiff'
+import { rasterizeSource, type StageTransform } from '../../lib/sourceRaster'
+import { fitView, type ViewTransform } from '../../lib/viewTransform'
+
+export type ViewerMode = 'game' | 'source' | 'diff'
+
+/** Same light backdrop for both renders, whatever the page theme, so they compare. */
+export const VIEWER_BACKGROUND = '#ececea'
+const BACKGROUND_RGB: [number, number, number] = [0xec, 0xec, 0xea]
+const SETTLE_MS = 120
+
+type SceneInput = {
+  model: LevelModel
+  svgText: string
+  stageTransform: StageTransform
+  mode: ViewerMode
+  showHandles: boolean
+  view: ViewTransform | null
+}
+
+type SceneRefs = {
+  frame: RefObject<HTMLDivElement | null>
+  /** The scene's own canvas is mounted in here. */
+  gameLayer: RefObject<HTMLDivElement | null>
+  overlayCanvas: RefObject<HTMLCanvasElement | null>
+}
+
+function readGamePixels(scene: GameScene, width: number, height: number) {
+  const scratch = document.createElement('canvas')
+  scratch.width = width
+  scratch.height = height
+  const context = scratch.getContext('2d', { willReadFrequently: true })
+  if (!context) return null
+  context.fillStyle = VIEWER_BACKGROUND
+  context.fillRect(0, 0, width, height)
+  context.drawImage(scene.canvas, 0, 0, width, height)
+  return context.getImageData(0, 0, width, height)
+}
+
+/**
+ * Owns the Pixi scene and keeps the overlay (source or diff) in step with it.
+ * Returns the frame size, a fitted view for the current content, and the
+ * mismatch ratio of the last comparison.
+ */
+export function useViewerScene(refs: SceneRefs, input: SceneInput) {
+  const sceneRef = useRef<GameScene | null>(null)
+  const [size, setSize] = useState({ width: 0, height: 0 })
+  const [mismatch, setMismatch] = useState<number | null>(null)
+  const [fitted, setFitted] = useState<ViewTransform | null>(null)
+
+  useEffect(() => {
+    const layer = refs.gameLayer.current
+    const frame = refs.frame.current
+    if (!layer || !frame) return
+    const scene = new GameScene()
+    scene.canvas.className = 'layer'
+    scene.canvas.setAttribute('aria-label', 'Level as drawn in game')
+    layer.appendChild(scene.canvas)
+    sceneRef.current = scene
+    const observer = new ResizeObserver(() => {
+      setSize({ width: frame.clientWidth, height: frame.clientHeight })
+    })
+    observer.observe(frame)
+    return () => {
+      observer.disconnect()
+      scene.destroy()
+      sceneRef.current = null
+    }
+  }, [refs.frame, refs.gameLayer])
+
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) return
+    scene.setLevel(input.model)
+    const bounds = scene.contentBounds()
+    if (bounds && size.width > 0) setFitted(fitView(bounds, size.width, size.height))
+  }, [input.model, size])
+
+  const view = input.view ?? fitted
+
+  // Live layer: redraw on every change, cheap.
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene || !view || size.width === 0) return
+    scene.resize(size.width, size.height)
+    scene.setView(view)
+    scene.setArtVisible(input.mode === 'game')
+    scene.setShowHandles(input.showHandles)
+    scene.render()
+  }, [view, size, input.mode, input.showHandles, input.model])
+
+  // Comparison layer: source raster and diff, once the view settles.
+  useEffect(() => {
+    const scene = sceneRef.current
+    const overlay = refs.overlayCanvas.current
+    if (!scene || !overlay || !view || size.width === 0) return
+    let cancelled = false
+    const pixelRatio = window.devicePixelRatio || 1
+
+    const timer = window.setTimeout(async () => {
+      const sourceCanvas = document.createElement('canvas')
+      await rasterizeSource(
+        {
+          svgText: input.svgText,
+          stage: input.stageTransform,
+          view,
+          width: size.width,
+          height: size.height,
+          pixelRatio,
+          background: VIEWER_BACKGROUND,
+        },
+        sourceCanvas,
+      ).catch(() => undefined)
+      if (cancelled) return
+
+      scene.setArtVisible(true)
+      scene.setShowHandles(false)
+      scene.render()
+      const game = readGamePixels(scene, sourceCanvas.width, sourceCanvas.height)
+      scene.setArtVisible(input.mode === 'game')
+      scene.setShowHandles(input.showHandles)
+      scene.render()
+
+      const sourceContext = sourceCanvas.getContext('2d', { willReadFrequently: true })
+      if (!game || !sourceContext) return
+      const source = sourceContext.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height)
+      const diff = diffImages(game, source, BACKGROUND_RGB)
+      setMismatch(diff.mismatchRatio)
+
+      overlay.width = sourceCanvas.width
+      overlay.height = sourceCanvas.height
+      const overlayContext = overlay.getContext('2d')
+      if (!overlayContext) return
+      if (input.mode === 'diff') overlayContext.putImageData(diff.image, 0, 0)
+      else overlayContext.drawImage(sourceCanvas, 0, 0)
+    }, SETTLE_MS)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [view, size, input.mode, input.showHandles, input.model, input.svgText, input.stageTransform, refs.overlayCanvas])
+
+  return { size, fitted, mismatch }
+}

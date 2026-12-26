@@ -1,12 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 
-/** File picker. Dropping an SVG anywhere on the page also loads it. */
-export function DropZone(props: { fileName: string | null; onFile: (name: string, text: string) => void; onExample: () => void }) {
+export interface LoadedFile {
+  name: string
+  text: string
+}
+
+async function readSvgFiles(list: FileList | null | undefined): Promise<LoadedFile[]> {
+  const files = Array.from(list ?? []).filter((f) => f.name.toLowerCase().endsWith('.svg') || f.type === 'image/svg+xml')
+  return Promise.all(files.map(async (f) => ({ name: f.name, text: await f.text() })))
+}
+
+/** File picker for one or more SVGs. Dropping files anywhere on the page also loads them. */
+export function DropZone(props: { fileName: string | null; onFiles: (files: LoadedFile[]) => void; onExample: () => void }) {
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
-  const onFile = useRef(props.onFile)
+  const onFiles = useRef(props.onFiles)
   useEffect(() => {
-    onFile.current = props.onFile
+    onFiles.current = props.onFiles
   })
 
   useEffect(() => {
@@ -29,8 +39,9 @@ export function DropZone(props: { fileName: string | null; onFile: (name: string
       e.preventDefault()
       depth = 0
       setOver(false)
-      const file = e.dataTransfer?.files[0]
-      if (file) file.text().then((t) => onFile.current(file.name, t))
+      readSvgFiles(e.dataTransfer?.files).then((files) => {
+        if (files.length) onFiles.current(files)
+      })
     }
     window.addEventListener('dragenter', enter)
     window.addEventListener('dragleave', leave)
@@ -47,9 +58,9 @@ export function DropZone(props: { fileName: string | null; onFile: (name: string
   return (
     <div className="drop">
       <button type="button" className={over ? 'drop-main over' : 'drop-main'} onClick={() => input.current?.click()}>
-        <span className="drop-name">{props.fileName ?? 'Choose an SVG file'}</span>
+        <span className="drop-name">{props.fileName ?? 'Choose SVG files'}</span>
         <span className="drop-sub">
-          {over ? 'Release to load' : props.fileName ? 'Click or drop another to replace' : 'or drop it anywhere on the page'}
+          {over ? 'Release to load' : props.fileName ? 'Click or drop more to add' : 'or drop them anywhere on the page'}
         </span>
       </button>
       {!props.fileName && (
@@ -61,10 +72,12 @@ export function DropZone(props: { fileName: string | null; onFile: (name: string
         ref={input}
         type="file"
         accept=".svg,image/svg+xml"
+        multiple
         hidden
         onChange={(e) => {
-          const file = e.target.files?.[0]
-          if (file) file.text().then((t) => props.onFile(file.name, t))
+          readSvgFiles(e.target.files).then((files) => {
+            if (files.length) props.onFiles(files)
+          })
           e.target.value = ''
         }}
       />
