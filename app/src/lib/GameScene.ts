@@ -8,12 +8,35 @@
  * editor/vertedit/BezierVert.ts and BezierHandle.ts for the editor markers.
  * The game runs pixi.js 6.5.10 with antialias on desktop; so does this.
  */
-import { Container, Graphics, Renderer } from 'pixi.js'
+import { Container, Graphics, Renderer, type Matrix } from 'pixi.js'
 import type { ArtVertex, LevelArt, LevelModel } from './levelModel'
 import type { Bounds, ViewTransform } from './viewTransform'
 
 const BLACK = 0x000000
 const WHITE = 0xffffff
+
+/** The art's path in screen space (an affine transform keeps Bezier curves Bezier). */
+function drawEditOutline(graphics: Graphics, art: LevelArt, transform: Matrix) {
+  const vertices = art.vertices
+  if (vertices.length < 2) return
+  const start = transform.apply({ x: vertices[0].x, y: vertices[0].y })
+  graphics.moveTo(start.x, start.y)
+
+  const edgeCount = art.closed ? vertices.length : vertices.length - 1
+  for (let index = 1; index <= edgeCount; index++) {
+    const from = vertices[index - 1]
+    const to = vertices[index % vertices.length]
+    const end = transform.apply({ x: to.x, y: to.y })
+    const straight = from.outX === 0 && from.outY === 0 && to.inX === 0 && to.inY === 0
+    if (straight) {
+      graphics.lineTo(end.x, end.y)
+      continue
+    }
+    const controlOut = transform.apply({ x: from.x + from.outX, y: from.y + from.outY })
+    const controlIn = transform.apply({ x: to.x + to.inX, y: to.y + to.inY })
+    graphics.bezierCurveTo(controlOut.x, controlOut.y, controlIn.x, controlIn.y, end.x, end.y)
+  }
+}
 
 /** lineStyle(0, color, alpha) in the game's shim: a 1px native (hairline) line. */
 function hairline(graphics: Graphics, color: number, alpha = 1) {
@@ -169,10 +192,13 @@ export class GameScene {
   }
 
   /**
-   * The editor's vertex markers, kept at screen size like the editor does
-   * (BezierVert scales them by 1 / zoom): a 5x5 half-black square per vertex,
-   * and for every non-zero handle a hairline arm with a half-white circle (r 3).
-   * The editor shows handles only for the selected vertex; here all are shown.
+   * What the editor shows for a shape in vertex edit mode (double click):
+   * the path as a hairline (ArtShape.drawEditMode), so zero-area parts like
+   * the Shared frame spikes are visible, plus the vertex markers at screen
+   * size (BezierVert scales them by 1 / zoom): a 5x5 half-black square per
+   * vertex, and for every non-zero handle a hairline arm with a half-white
+   * circle (r 3). The editor shows handles only for the selected vertex; here
+   * all are shown.
    */
   private drawHandles() {
     const handles = this.handles
@@ -180,6 +206,9 @@ export class GameScene {
     if (!this.showHandles) return
 
     hairline(handles, BLACK)
+    for (const { sprite, art } of this.sprites) {
+      drawEditOutline(handles, art, sprite.worldTransform)
+    }
     for (const { sprite, art } of this.sprites) {
       const transform = sprite.worldTransform
       for (const vertex of art.vertices) {

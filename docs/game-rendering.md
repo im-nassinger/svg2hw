@@ -67,7 +67,8 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
   in red what only the game draws and in blue what the game is missing. A differing pixel counts only
   when its 4 neighbours differ too, so antialiasing seams don't count. "x% differs" is measured over
   the pixels either image draws on.
-- **Handles**: the editor's markers at screen size. Each vertex is a 5x5 half-black square; each non-zero
+- **Handles**: what vertex edit mode (double click) shows: the path as a hairline (`drawEditMode`), so
+  bridges and Shared frame spikes show, plus the editor's markers at screen size. Each vertex is a 5x5 half-black square; each non-zero
   handle is a hairline arm with a half-white circle (radius 3). The editor shows them only for the
   selected vertex; the preview shows all of them.
 - Keys: G, S and D switch views, H toggles handles, F fits, and `[` / `]` switch files. The wheel zooms,
