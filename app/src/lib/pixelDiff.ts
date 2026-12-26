@@ -6,8 +6,10 @@
  *  - a pixel inked in only one image is a shape difference (red: only in game,
  *    blue: missing in game);
  *  - a pixel inked in both but in different colors is a color difference
- *    (amber).
- * "Inked" means off the backdrop by more than THRESHOLD in some channel.
+ *    (amber). Colors are compared in OKLab, where equal distances look
+ *    equally different, so a small shift in a dark or saturated area that the
+ *    eye clearly sees still counts.
+ * "Inked" means off the backdrop by more than INK_THRESHOLD in some channel.
  * Edges are antialiased differently by Pixi and by the browser's SVG
  * renderer, which gives thin lines of differing pixels along every edge; a
  * differing pixel only counts when its four neighbours differ the same way,
@@ -21,7 +23,9 @@ export type DiffResult = {
   mismatchRatio: number
 }
 
-const THRESHOLD = 24
+const INK_THRESHOLD = 24
+/** OKLab distance two colors side by side start to look different at. */
+const COLOR_THRESHOLD = 0.02
 const SAME = 0
 const ONLY_GAME = 1
 const ONLY_SOURCE = 2
@@ -39,6 +43,34 @@ function channelDistance(a: ArrayLike<number>, aIndex: number, b: ArrayLike<numb
   return Math.max(red, green, blue)
 }
 
+const LINEAR = Array.from({ length: 256 }, (_, byte) => {
+  const value = byte / 255
+  if (value <= 0.04045) return value / 12.92
+  return ((value + 0.055) / 1.055) ** 2.4
+})
+
+type Lab = [number, number, number]
+
+function oklab(data: ArrayLike<number>, index: number): Lab {
+  const red = LINEAR[data[index]]
+  const green = LINEAR[data[index + 1]]
+  const blue = LINEAR[data[index + 2]]
+  const long = Math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
+  const medium = Math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
+  const short = Math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue)
+  return [
+    0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short,
+    1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short,
+    0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short,
+  ]
+}
+
+function colorDistance(a: ArrayLike<number>, aIndex: number, b: ArrayLike<number>, bIndex: number) {
+  const first = oklab(a, aIndex)
+  const second = oklab(b, bIndex)
+  return Math.hypot(first[0] - second[0], first[1] - second[1], first[2] - second[2])
+}
+
 function classifyPixels(game: ImageData, source: ImageData, background: number[], width: number, height: number) {
   const kinds = new Uint8Array(width * height)
   let covered = 0
@@ -46,14 +78,14 @@ function classifyPixels(game: ImageData, source: ImageData, background: number[]
     for (let x = 0; x < width; x++) {
       const gameIndex = (y * game.width + x) * 4
       const sourceIndex = (y * source.width + x) * 4
-      const gameInked = channelDistance(game.data, gameIndex, background, 0) > THRESHOLD
-      const sourceInked = channelDistance(source.data, sourceIndex, background, 0) > THRESHOLD
+      const gameInked = channelDistance(game.data, gameIndex, background, 0) > INK_THRESHOLD
+      const sourceInked = channelDistance(source.data, sourceIndex, background, 0) > INK_THRESHOLD
       if (gameInked || sourceInked) covered++
 
       let kind = SAME
       if (gameInked && !sourceInked) kind = ONLY_GAME
       else if (sourceInked && !gameInked) kind = ONLY_SOURCE
-      else if (channelDistance(game.data, gameIndex, source.data, sourceIndex) > THRESHOLD) kind = OTHER_COLOR
+      else if (colorDistance(game.data, gameIndex, source.data, sourceIndex) > COLOR_THRESHOLD) kind = OTHER_COLOR
       kinds[y * width + x] = kind
     }
   }

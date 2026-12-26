@@ -75,7 +75,9 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the la
   antialias on (as on desktop), after `gameTriangulation.ts` installed the game's libtess fill.
 - **Views**: Game, Source (the SVG drawn by the browser in the same frame) and Diff. The Diff view marks
   in red what only the game draws, in blue what the game is missing, and in amber pixels both draw
-  in different colors (judged apart, so a color mismatch can't hide a shape error). A differing pixel counts only
+  in different colors (judged apart, so a color mismatch can't hide a shape error). Colors are
+  compared in OKLab, differing past a distance of 0.02 (about what side by side looks different), so
+  small shifts in gradients count. A differing pixel counts only
   when its 4 neighbours differ too, so antialiasing seams don't count. "x% differs" is measured over
   the pixels either image draws on.
 - **Handles**: what vertex edit mode (double click) shows: the path as a hairline (`drawEditMode`), so
