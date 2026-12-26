@@ -1,35 +1,60 @@
 # Handoff
 
 ## TL;DR
-- 2026-12-26: added stroke outlining, fixed holes the game was filling, and replaced the preview with
-  a game-accurate one (Game / Source / Diff views, editor handles, several files). All committed, not
-  pushed.
-- Check: `cd app && npm test && npx tsc -b && npx oxlint`. `npm run dev`, load SVGs, press D for the diff.
-- The regression samples come from the original pack, copied locally to `original/` (gitignored) from
-  `D:\2025_backup\code\projects\random\HappyWheelsImageConverter_v2.3`.
+- **Next: the redesign mockup.** 5 layouts are on a Design canvas, waiting for the user's pick:
+  https://claude.ai/artifact/VUDv9nq5HffGBvtYJK5pDv (slug `e68cec9e-1fc7-4636-a688-c531fb38ae29`).
+  The user said the current UI "looks a little bit convoluted" and wants it to look like their portfolio
+  (nassinger.com, source in `~/projects/portfolio`).
+- The converter and preview work is done and committed (not pushed). Check: `cd app && npm test && npx tsc -b && npx oxlint`.
+- Test SVGs: `test-svgs/` (gitignored, third-party files plus `clipboard-check.svg`, the user's lucide icon).
 
-## What was asked
-Make SVG imports quick to check so converter bugs can be found; outline strokes at real width (with
-caps) since the game's outline is 1px; a preview that matches the game, taken from its TS source; and a
-toggle for the editor's Bezier handles.
+## The mockup
+- Generator: `design/mockups/build.py` (writes `out/` with `canvas.json` and one `.dc.html` per
+  layout; `art.txt`, `head.txt`, `tail.txt` are its fragments). Edit it, run `python build.py`, then
+  update the canvas with `publish_files` (slug above, `mode: "patch"`, `as: "project/<file>"`; get the
+  live version first with `get_artifact`). Send `canvas.json` only when the layout of the canvas changes.
+- Layouts (1440x960 each), board titles on the canvas:
+  1. Workbench (`Main.dc.html`): settings + file list sidebar, big viewer, stats row, Copy bar.
+  2. Viewer first (`ViewerFirst.dc.html`): full-bleed drawing, floating file switcher, tabs and
+     readout, settings panel on the right.
+  3. Three steps (`Steps.dc.html`): one column, 01 Drop / 02 Check / 03 Paste.
+  4. Three panes (`ThreePanes.dc.html`): files, viewer, settings + stats + XML preview.
+  5. Side by side (`SideBySide.dc.html`): Source next to In game, settings bar on top, diff % bottom bar.
+- Look, taken from the portfolio (`src/site/styles/tokens.css`, `docs/rules.md` there):
+  bg `#0c0a0f`, panels `#15121a` / `#1e1a25` / `#29242f`, ink `#f1ecf6`, mute `#9a93a6`, accent
+  lime `#c8ff4d` (portfolio also has orange `#ffb347`, pink `#ff6b9a`, violet `#9a86ff`, teal
+  `#4de0c8`). Bricolage Grotesque headings and buttons, JetBrains Mono labels and numbers.
+- Portfolio hard rules to keep: dark only; no borders, shadows, gradients, emojis, Unicode symbols
+  as separators (no middle dots, no "x" between numbers), colored dots or slogans; separate things by
+  background tone, spacing and type. In code, sizes in rem with `html{font-size:10px}`.
+- How the user likes to pick (portfolio docs): about 5 clearly different options, they pick one, ask
+  for variations of it, then mix ("2 but with the shape of 3"). Label every option with its number.
+- Then: build the chosen design into `app/` (React, one component per folder, CSS scoped under the
+  root class, see the react-component-structure skill). The current UI is light, in `app/src/App.tsx`,
+  `components/LevelViewer`, `components/FileList`, `DropZone.tsx`, `App.css`/`index.css`.
+- What the UI must keep: file list with per-file diff score and `[` `]`; Placement (Centered / Shared
+  frame); Strokes (Full width / 1px line / Ignore) and Stroke precision; Scale, X, Y, ID offset, group,
+  detect-from-existing-level; Game / Source / Diff with legend (red, blue, amber), Handles, zoom, Fit,
+  keys G S D H F; stats (shapes, vertices, max per shape, size); warnings; LevelXML with Copy and Download.
 
-## Done
-- Strokes: Full width (default), 1px line (open art `f="f"`), Ignore. Details: svg-mapping-plan.md.
-- Fills: the game fills even-odd with libtess (not earcut, found after the user checked city.svg in
-  game). One shape per path, nonzero handled by dropping redundant rings or a Clipper outline. Why:
-  game-rendering.md.
-- Preview: pixi.js 6.5.10 with the game's draw calls and libtess fill, Diff with a "% differs" readout, Handles, zoom and
-  pan, file list with `[` / `]`.
-- Checked in a headless Chrome: every sample is under 0.1% differing except tseries (1.5%, an embedded
-  JPEG, warned about). The user confirmed city.svg in the real game looks like Source.
+## Done this session (all committed)
+- Strokes outlined at full width (caps, joins, miter, dashes) with Bezier curves fitted back
+  (`fitCurves.ts`: greedy count, then balanced split vertices and minimax handle lengths; strokes
+  within 0.5% of their width). 1px line and Ignore modes.
+- Game fill found to be libtess even-odd (not earcut); preview installs the same (`gameTriangulation.ts`).
+- Game-accurate preview (pixi.js 6.5.10), Source and Diff views (shape and color judged apart),
+  Handles view drawing the edit-mode path outline (Shared frame spikes show), several files.
+- `currentColor` resolves to black, not the page's text color.
+- Details: `docs/game-rendering.md`, `docs/svg-mapping-plan.md`, `app/README.md`.
 
-## Not done / next ideas
-- Merge same-color paths into one shape (even-odd makes it safe when they don't overlap).
+## Open
+- Conversion got slower with the balanced fit (strokes.svg ~0.4 s, city.svg ~0.7 s); could densify
+  less or run in a worker.
+- Merge same-color paths into one shape (safe under even-odd when they don't overlap).
 - Clipper squares miters past the limit where SVG bevels them.
-- Diff scores are only measured for files you open.
 
-## How to look at it headless
-A Chrome headless shell and a puppeteer screenshot script were used from the session scratchpad
-(not kept). To redo: `npx @puppeteer/browsers install chrome-headless-shell@stable`, then drive
-`http://localhost:5173` with puppeteer-core (it is installed in
-`~/projects/random/hw/hw-replays-arch/replay-sim/server/node_modules`). Use `--use-angle=swiftshader`.
+## Headless checks
+`npx @puppeteer/browsers install chrome-headless-shell@stable`, then drive the dev server
+(`cd app && npx vite --port 5199`) with puppeteer-core (installed in
+`~/projects/random/hw/hw-replays-arch/replay-sim/server/node_modules`, load it with `createRequire`),
+flag `--use-angle=swiftshader`. The viewer's readout is `.viewer-toolbar .readout`.
