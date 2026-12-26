@@ -15,7 +15,8 @@
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "pixi.js": "^6.5.10",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tess2-wasm": "^1.0.9"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

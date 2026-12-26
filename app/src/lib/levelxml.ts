@@ -7,7 +7,7 @@
  *  - handles are offsets from their own vertex
  *  - the loop always closes last → first; n must equal the number of v#
  */
-import { bridgeHoles } from './bridgeHoles'
+import { joinPolygons } from './bridgeHoles'
 import type { Rgba } from './color'
 import { fillShapes } from './fillShapes'
 import { near, sub, type Pt, type Seg, type Subpath } from './geom'
@@ -211,15 +211,16 @@ export function toHwShapes(items: ArtSource[], options: ShapeOptions): { shapes:
       continue
     }
 
-    for (const polygon of outlineStroke(stroke, tolerance, options.scale)) {
-      push({
-        vertices: straightVertices(bridgeHoles(polygon)),
-        fill: colorOf(stroke.paint),
-        outline: -1,
-        opacity: strokeOpacity,
-        closed: true,
-      })
-    }
+    // One shape per stroke: its pieces never overlap, so even-odd fills them right.
+    const polygons = outlineStroke(stroke, tolerance, options.scale)
+    if (!polygons.length) continue
+    push({
+      vertices: straightVertices(joinPolygons(polygons)),
+      fill: colorOf(stroke.paint),
+      outline: -1,
+      opacity: strokeOpacity,
+      closed: true,
+    })
   }
 
   const warnings: string[] = []

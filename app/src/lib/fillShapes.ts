@@ -1,20 +1,20 @@
 /**
- * A filled SVG path (any number of subpaths, nonzero or evenodd) -> art vertex
- * loops the game fills correctly.
+ * A filled SVG path (any number of subpaths, nonzero or evenodd) -> one art
+ * vertex loop the game fills the same way.
  *
- * The game fills an art loop with earcut (pixi.js 6). Earcut only cuts a hole
- * out when the hole runs the opposite way to the outer ring and is joined to
- * it by a zero-width bridge; a same-direction hole, or a bridge that crosses
- * other rings, makes earcut fill over the hole. So:
- *  1. Work out, with the SVG fill rule, which subpaths are outer edges of a
- *     filled area, which are holes, and which change nothing.
- *  2. Each outer ring becomes one loop, its holes reversed to run the other way
- *     and bridged in without crossing anything (bridgeHoles.ts). Curves stay curves.
- *  3. When subpaths cross each other or themselves, no such structure exists:
- *     the exact filled area is computed with Clipper instead (straight edges).
+ * The game fills an art loop with libtess using the even-odd rule
+ * (gameTriangulation.ts), and subpaths are joined into the loop by zero-width
+ * bridges, which even-odd ignores. So:
+ *  - evenodd paths: every subpath goes in as it is.
+ *  - nonzero paths: work out which subpaths are edges of a filled area and
+ *    which change nothing (a same-direction ring inside a filled one), and
+ *    leave the latter out; even-odd then gives the nonzero result. When
+ *    subpaths cross each other or themselves no such choice exists, and the
+ *    exact filled area is computed with Clipper instead (straight edges).
+ * Curves stay curves except in that last case.
  */
 import { Clipper, ClipType, FillRule as ClipperFillRule, PolyTree64, type Paths64 } from '@countertype/clipper2-ts'
-import { bridgeHoles, bridgeRings } from './bridgeHoles'
+import { joinPolygons, joinRings } from './bridgeHoles'
 import { collectPolygons, toClipperPath, type PolygonWithHoles } from './clipperPolygons'
 import { flattenSubpath } from './flatten'
 import { IDENTITY, near, sub, type Pt, type Seg, type Subpath } from './geom'
@@ -22,6 +22,7 @@ import { straightVertices, ZERO, type HwVertex } from './hwVertex'
 import type { FillRule } from './svgExtract'
 
 export type FillResult = {
+  /** Zero or one loop. */
   loops: HwVertex[][]
   /** True when the path had crossing subpaths and was outlined with straight edges. */
   flattened: boolean
@@ -40,7 +41,6 @@ type Ring = {
   depth: number
   filled: boolean
   role: 'outer' | 'hole' | 'redundant'
-  holes: Ring[]
 }
 
 const NEAR = 1e-6
@@ -99,7 +99,7 @@ function makeRing(subpath: Subpath, tolerance: number): Ring | null {
   if (tooThin) return null
   return {
     segs, points, area, minX, minY, maxX, maxY,
-    parent: null, winding: 0, depth: 0, filled: false, role: 'redundant', holes: [],
+    parent: null, winding: 0, depth: 0, filled: false, role: 'redundant',
   }
 }
 
@@ -147,11 +147,6 @@ function classify(rings: Ring[], fillRule: FillRule) {
     if (ring.filled === parentFilled) ring.role = 'redundant'
     else if (ring.filled) ring.role = 'outer'
     else ring.role = 'hole'
-
-    if (ring.role !== 'hole') continue
-    let owner = parent
-    while (owner && owner.role !== 'outer') owner = owner.parent
-    owner?.holes.push(ring)
   }
 }
 
@@ -185,13 +180,6 @@ function exactPolygons(rings: Ring[], fillRule: FillRule, unitsPerUnit: number):
   return polygons
 }
 
-function reverseSegments(segs: Seg[]): Seg[] {
-  return segs
-    .slice()
-    .reverse()
-    .map((s) => (s.c1 && s.c2 ? { p0: s.p1, c1: s.c2, c2: s.c1, p1: s.p0 } : { p0: s.p1, p1: s.p0 }))
-}
-
 /** A closed ring as a cyclic vertex list: vertex k starts segment k. */
 function cyclicVertices(segs: Seg[]): HwVertex[] {
   return segs.map((segment, index) => {
@@ -202,16 +190,6 @@ function cyclicVertices(segs: Seg[]): HwVertex[] {
       hout: segment.c1 ? sub(segment.c1, segment.p0) : ZERO,
     }
   })
-}
-
-function outerLoop(outer: Ring): HwVertex[] {
-  const outerPositive = outer.area > 0
-  const holes = outer.holes.map((hole) => {
-    const sameDirection = hole.area > 0 === outerPositive
-    if (sameDirection) return reverseSegments(hole.segs)
-    return hole.segs
-  })
-  return cyclicVertices(bridgeRings(outer.segs, holes))
 }
 
 /**
@@ -226,6 +204,11 @@ export function fillShapes(subpaths: Subpath[], fillRule: FillRule, tolerance: n
   }
   if (!rings.length) return { loops: [], flattened: false }
 
+  if (fillRule === 'evenodd') {
+    const joined = joinRings(rings.map((ring) => ring.segs))
+    return { loops: [cyclicVertices(joined)], flattened: false }
+  }
+
   classify(rings, fillRule)
   const unitsPerUnit = UNITS_PER_TOLERANCE / tolerance
   const structured = expectedArea(rings)
@@ -235,10 +218,10 @@ export function fillShapes(subpaths: Subpath[], fillRule: FillRule, tolerance: n
 
   if (crosses) {
     const polygons = exactPolygons(rings, fillRule, unitsPerUnit)
-    const loops = polygons.map((polygon) => straightVertices(bridgeHoles(polygon)))
-    return { loops, flattened: true }
+    if (!polygons.length) return { loops: [], flattened: true }
+    return { loops: [straightVertices(joinPolygons(polygons))], flattened: true }
   }
 
-  const loops = rings.filter((ring) => ring.role === 'outer').map(outerLoop)
-  return { loops, flattened: false }
+  const kept = rings.filter((ring) => ring.role !== 'redundant').map((ring) => ring.segs)
+  return { loops: [cyclicVertices(joinRings(kept))], flattened: false }
 }

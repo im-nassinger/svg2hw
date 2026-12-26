@@ -1,12 +1,13 @@
 /**
- * Outer ring + holes -> one ring, since an art shape is a single loop.
+ * Several closed rings -> one ring, since an art shape is a single loop.
  *
- * Same method as earcut's own hole elimination, so the game's earcut accepts
- * the result: holes are taken left to right; from each hole's leftmost point
- * a ray goes left and the bridge ends at the first edge it hits. Nothing can
- * lie between the two ends, so the bridge crosses nothing. Where an end falls
- * inside a curve, the curve is split there (exactly, so it looks the same).
- * The caller gives holes the opposite winding of the outer ring.
+ * The game fills with the even-odd rule, so a zero-width bridge (out and back
+ * along the same line) cancels out and any bridge would do. Bridges are still
+ * kept short and clear of other edges, because with an outline (p9) they are
+ * drawn: rings are taken left to right, and from each ring's leftmost point a
+ * ray goes left; the bridge ends at the first edge it hits, so nothing lies
+ * between its ends. Where an end falls inside a curve, the curve is split
+ * there (exactly, so it looks the same).
  */
 import type { PolygonWithHoles } from './clipperPolygons'
 import type { Pt, Seg } from './geom'
@@ -75,7 +76,7 @@ function squaredDistance(a: Pt, b: Pt) {
   return dx * dx + dy * dy
 }
 
-/** Fallback when the ray finds nothing (a hole not inside its ring): bridge the nearest anchors. */
+/** Fallback when the ray finds nothing (a ring off to the side): bridge the nearest anchors. */
 function nearestAnchorHit(ring: Seg[], origin: Pt): RayHit {
   let best: RayHit = { segmentIndex: 0, t: 0, point: ring[0].p0 }
   let bestDistance = Infinity
@@ -121,22 +122,28 @@ function leftmostX(ring: Seg[]) {
   return minimum
 }
 
-/** Closed outer ring + closed holes (opposite winding) -> one closed ring of segments. */
-export function bridgeRings(outer: Seg[], holes: Seg[][]): Seg[] {
-  const ordered = holes.filter((hole) => hole.length > 0).map((hole) => ({ hole, left: leftmostX(hole) }))
+/** Closed rings -> one closed ring of segments. */
+export function joinRings(rings: Seg[][]): Seg[] {
+  const ordered = rings.filter((ring) => ring.length > 0).map((ring) => ({ ring, left: leftmostX(ring) }))
+  if (!ordered.length) return []
   ordered.sort((a, b) => a.left - b.left)
-  let ring = outer
-  for (const { hole } of ordered) ring = spliceHole(ring, hole)
-  return ring
+  let joined = ordered[0].ring
+  for (let index = 1; index < ordered.length; index++) joined = spliceHole(joined, ordered[index].ring)
+  return joined
 }
 
 function straightRing(points: Pt[]): Seg[] {
   return points.map((point, index) => ({ p0: point, p1: points[(index + 1) % points.length] }))
 }
 
-/** Straight-edged polygon with holes (from Clipper) -> the anchor points of one loop. */
-export function bridgeHoles(polygon: PolygonWithHoles): Pt[] {
-  const holes = polygon.holes.filter((hole) => hole.length > 2).map(straightRing)
-  const ring = bridgeRings(straightRing(polygon.outer), holes)
-  return ring.map((segment) => segment.p0)
+/** Straight-edged polygons with holes (from Clipper) -> the anchor points of one loop. */
+export function joinPolygons(polygons: PolygonWithHoles[]): Pt[] {
+  const rings: Seg[][] = []
+  for (const polygon of polygons) {
+    rings.push(straightRing(polygon.outer))
+    for (const hole of polygon.holes) {
+      if (hole.length > 2) rings.push(straightRing(hole))
+    }
+  }
+  return joinRings(rings).map((segment) => segment.p0)
 }

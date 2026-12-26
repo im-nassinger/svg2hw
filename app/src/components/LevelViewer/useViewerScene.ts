@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { GameScene } from '../../lib/GameScene'
+import { installGameTriangulation } from '../../lib/gameTriangulation'
 import type { LevelModel } from '../../lib/levelModel'
 import { diffImages } from '../../lib/pixelDiff'
 import { rasterizeSource, type StageTransform } from '../../lib/sourceRaster'
@@ -50,11 +51,23 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [mismatch, setMismatch] = useState<number | null>(null)
   const [fitted, setFitted] = useState<ViewTransform | null>(null)
+  // Fills need the game's tessellator (WASM) before anything is drawn.
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    installGameTriangulation().then(() => {
+      if (!cancelled) setReady(true)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     const layer = refs.gameLayer.current
     const frame = refs.frame.current
-    if (!layer || !frame) return
+    if (!ready || !layer || !frame) return
     const scene = new GameScene()
     scene.canvas.className = 'layer'
     scene.canvas.setAttribute('aria-label', 'Level as drawn in game')
@@ -69,7 +82,7 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
       scene.destroy()
       sceneRef.current = null
     }
-  }, [refs.frame, refs.gameLayer])
+  }, [ready, refs.frame, refs.gameLayer])
 
   useEffect(() => {
     const scene = sceneRef.current
@@ -77,7 +90,7 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
     scene.setLevel(input.model)
     const bounds = scene.contentBounds()
     if (bounds && size.width > 0) setFitted(fitView(bounds, size.width, size.height))
-  }, [input.model, size])
+  }, [input.model, size, ready])
 
   const view = input.view ?? fitted
 
@@ -90,7 +103,7 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
     scene.setArtVisible(input.mode === 'game')
     scene.setShowHandles(input.showHandles)
     scene.render()
-  }, [view, size, input.mode, input.showHandles, input.model])
+  }, [view, size, input.mode, input.showHandles, input.model, ready])
 
   // Comparison layer: source raster and diff, once the view settles.
   useEffect(() => {
@@ -142,7 +155,7 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [view, size, input.mode, input.showHandles, input.model, input.svgText, input.stageTransform, refs.overlayCanvas])
+  }, [view, size, input.mode, input.showHandles, input.model, input.svgText, input.stageTransform, refs.overlayCanvas, ready])
 
   return { size, fitted, mismatch }
 }

@@ -36,15 +36,14 @@ describe('fillShapes', () => {
     expect(anchors(loop)).toEqual(['0,0', '10,0', '10,10'])
   })
 
-  it('evenodd hole drawn the same way round is reversed and bridged straight left', () => {
+  it('evenodd: the hole goes in as drawn, bridged straight left from its leftmost point', () => {
     const { loops, flattened } = fill('M0 0 H10 V10 H0 Z M3 3 H7 V7 H3 Z', 'evenodd')
     expect(flattened).toBe(false)
     expect(loops).toHaveLength(1)
     // The ray from the hole's leftmost point (3,3) hits the left edge at (0,3).
     expect(anchors(loops[0])).toEqual([
-      '0,0', '10,0', '10,10', '0,10', '0,3', '3,3', '3,7', '7,7', '7,3', '3,3', '0,3',
+      '0,0', '10,0', '10,10', '0,10', '0,3', '3,3', '7,3', '7,7', '3,7', '3,3', '0,3',
     ])
-    expect(Math.abs(loopArea(loops[0]))).toBe(100 - 16)
   })
 
   it('a bridge that lands inside a curve splits it without changing its shape', () => {
@@ -69,20 +68,27 @@ describe('fillShapes', () => {
     expect(Math.abs(loopArea(loops[0]))).toBe(100 - 16)
   })
 
-  it('separate subpaths become separate loops; an island in a hole is its own loop', () => {
-    expect(fill('M0 0 H10 V10 H0 Z M20 0 H30 V10 H20 Z').loops).toHaveLength(2)
+  it('all subpaths of a path go into one loop', () => {
+    expect(fill('M0 0 H10 V10 H0 Z M20 0 H30 V10 H20 Z').loops).toHaveLength(1)
     const island = fill('M0 0 H30 V30 H0 Z M5 5 H25 V25 H5 Z M10 10 H20 V20 H10 Z', 'evenodd')
-    expect(island.loops).toHaveLength(2)
+    expect(island.loops).toHaveLength(1)
+    // Each joined ring: bridge end on the edge, its 4 corners, back to its start, back to the edge.
+    expect(island.loops[0].length).toBe(4 + 7 + 7)
   })
 
-  it('crossing subpaths fall back to the exact outline', () => {
-    const { loops, flattened } = fill('M0 0 H10 V10 H0 Z M5 5 H15 V15 H5 Z', 'evenodd')
+  it('evenodd paths that cross keep their curves: the game fills them even-odd too', () => {
+    expect(fill('M0 0 H10 V10 H0 Z M5 5 H15 V15 H5 Z', 'evenodd').flattened).toBe(false)
+  })
+
+  it('nonzero paths that cross fall back to the exact outline', () => {
+    const { loops, flattened } = fill('M0 0 H10 V10 H0 Z M5 5 H15 V15 H5 Z', 'nonzero')
     expect(flattened).toBe(true)
-    const total = loops.reduce((sum, loop) => sum + Math.abs(loopArea(loop)), 0)
-    expect(total).toBeCloseTo(100 + 100 - 2 * 25, 3)
+    expect(loops).toHaveLength(1)
+    // Union of the two squares: 8 corners, one loop.
+    expect(loops[0]).toHaveLength(8)
   })
 
-  it('a self-crossing loop (figure eight) falls back too', () => {
+  it('a self-crossing nonzero loop (figure eight) falls back too', () => {
     expect(fill('M0 0 L10 10 L10 0 L0 10 Z').flattened).toBe(true)
   })
 })

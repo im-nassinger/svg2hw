@@ -1,21 +1,16 @@
 /**
- * Test helper: which points does the game fill for an art shape? Triangulates
- * the shape the way pixi.js 6.5.10 (the game's version) does, so tests can
- * check holes and fills without a GPU.
+ * Test helper: which points does the game fill for an art shape? Flattens the
+ * curves like pixi.js 6.5.10 and triangulates like the game (libtess2,
+ * even-odd), so tests can check holes and fills without a GPU.
  */
-import earcut from 'earcut'
 import { graphicsUtils } from 'pixi.js'
+import { loadTessellator, tessellateEvenOdd } from './gameTriangulation'
 import { parseLevel, type LevelArt } from './levelModel'
 
 type Triangle = [number, number, number, number, number, number]
 
-/**
- * Graphics.moveTo / lineTo / bezierCurveTo / endFill and buildPoly.triangulate,
- * replayed without a Graphics object (which needs a real canvas): same
- * duplicate-point rule, same adaptive Bezier flattening, same orientation fix,
- * same earcut.
- */
-function trianglesOf(art: LevelArt): Triangle[] {
+/** Graphics.moveTo / lineTo / bezierCurveTo: same duplicate-point rule, same curve flattening. */
+function pointsOf(art: LevelArt) {
   const vertices = art.vertices
   const points: number[] = [vertices[0].x, vertices[0].y]
   const count = vertices.length
@@ -31,47 +26,23 @@ function trianglesOf(art: LevelArt): Triangle[] {
     }
     graphicsUtils.BezierUtils.curveTo(from.x + from.outX, from.y + from.outY, to.x + to.inX, to.y + to.inY, to.x, to.y, points)
   }
-  if (points.length < 6) return []
-  fixOrientation(points)
-
-  const indices = earcut(points, undefined, 2)
-  const triangles: Triangle[] = []
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i] * 2
-    const b = indices[i + 1] * 2
-    const c = indices[i + 2] * 2
-    triangles.push([points[a], points[a + 1], points[b], points[b + 1], points[c], points[c + 1]])
-  }
-  return triangles
+  return points
 }
 
-/** Pixi's fixOrientation(points, false), which reverses the point order of a ring with positive area. */
-function fixOrientation(points: number[]) {
-  const m = points.length
-  let area = 0
-  let x1 = points[m - 2]
-  let y1 = points[m - 1]
-  for (let i = 0; i < m; i += 2) {
-    const x2 = points[i]
-    const y2 = points[i + 1]
-    area += (x2 - x1) * (y2 + y1)
-    x1 = x2
-    y1 = y2
+function trianglesOf(art: LevelArt): Triangle[] {
+  const points = pointsOf(art)
+  if (points.length < 6) return []
+  const result = tessellateEvenOdd([points])
+  if (!result) return []
+  const { vertices, elements } = result
+  const triangles: Triangle[] = []
+  for (let i = 0; i < elements.length; i += 3) {
+    const a = elements[i] * 2
+    const b = elements[i + 1] * 2
+    const c = elements[i + 2] * 2
+    triangles.push([vertices[a], vertices[a + 1], vertices[b], vertices[b + 1], vertices[c], vertices[c + 1]])
   }
-  if (area <= 0) return
-  const n = m / 2
-  for (let i = n + (n % 2); i < m; i += 2) {
-    const i1 = m - i - 2
-    const i2 = m - i - 1
-    const i3 = i
-    const i4 = i + 1
-    const swapX = [points[i3], points[i1]]
-    points[i1] = swapX[0]
-    points[i3] = swapX[1]
-    const swapY = [points[i4], points[i2]]
-    points[i2] = swapY[0]
-    points[i4] = swapY[1]
-  }
+  return triangles
 }
 
 function insideTriangle(x: number, y: number, t: Triangle) {
@@ -85,7 +56,8 @@ function insideTriangle(x: number, y: number, t: Triangle) {
 }
 
 /** For each art shape in the XML: a function telling whether a stage point is filled. */
-export function gameFillTesters(xml: string) {
+export async function gameFillTesters(xml: string) {
+  await loadTessellator()
   return parseLevel(xml).arts.map((art) => {
     const triangles = trianglesOf(art)
     const group = art.group

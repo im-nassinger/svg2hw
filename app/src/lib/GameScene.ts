@@ -1,7 +1,7 @@
 /**
  * Draws level art with the same renderer and the same draw calls as the game,
- * so curve smoothness, fills of self-touching loops (earcut), 1px native
- * outlines and opacity all match what the game shows.
+ * so curve smoothness, fills (libtess, even-odd: call installGameTriangulation
+ * first), 1px native outlines and opacity all match what the game shows.
  *
  * Game references (happy-wheels-ts): editor/ArtShape.ts getFlatSprite and
  * addBezierCommands, flash/display/Graphics.ts (the Flash -> Pixi shim),

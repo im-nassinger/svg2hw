@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bridgeHoles } from './bridgeHoles'
+import { joinPolygons } from './bridgeHoles'
 import { applyDashes } from './dash'
 import { IDENTITY, type Matrix, type Pt } from './geom'
 import { parsePath } from './pathParser'
@@ -109,11 +109,11 @@ describe('applyDashes', () => {
   })
 })
 
-describe('bridgeHoles', () => {
-  it('cuts the hole in with a bridge going straight left from its leftmost point', () => {
+describe('joinPolygons', () => {
+  it('cuts a hole in with a bridge going straight left from its leftmost point', () => {
     const outer = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }]
     const hole = [{ x: 2, y: 2 }, { x: 2, y: 8 }, { x: 8, y: 8 }, { x: 8, y: 2 }]
-    const loop = bridgeHoles({ outer, holes: [hole] })
+    const loop = joinPolygons([{ outer, holes: [hole] }])
     expect(loop.map((p) => `${p.x},${p.y}`)).toEqual([
       '0,0', '10,0', '10,10', '0,10', '0,2', '2,2', '2,8', '8,8', '8,2', '2,2', '0,2',
     ])
@@ -121,13 +121,18 @@ describe('bridgeHoles', () => {
     expect(Math.abs(ringArea(loop))).toBe(100 - 36)
   })
 
-  it('a bridge never crosses another hole', () => {
+  it('a bridge stops at the first edge to its left, so it never crosses another ring', () => {
     const outer = [{ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 30, y: 10 }, { x: 0, y: 10 }]
     const left = [{ x: 5, y: 2 }, { x: 5, y: 8 }, { x: 10, y: 8 }, { x: 10, y: 2 }]
     const right = [{ x: 20, y: 3 }, { x: 20, y: 7 }, { x: 25, y: 7 }, { x: 25, y: 3 }]
-    const loop = bridgeHoles({ outer, holes: [right, left] })
-    // The right hole bridges to the left hole's right edge, not across it to the outer ring.
+    const loop = joinPolygons([{ outer, holes: [right, left] }])
     expect(loop.map((p) => `${p.x},${p.y}`)).toContain('10,3')
     expect(Math.abs(ringArea(loop))).toBe(300 - 30 - 20)
+  })
+
+  it('separate polygons join into one loop', () => {
+    const a = { outer: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }], holes: [] }
+    const b = { outer: [{ x: 5, y: 0 }, { x: 6, y: 0 }, { x: 6, y: 1 }], holes: [] }
+    expect(joinPolygons([a, b]).length).toBe(3 + 3 + 2)
   })
 })
