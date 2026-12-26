@@ -1,9 +1,9 @@
-"""Writes out/index.html: round 16 of the svg2hw redesign, the logo: the stacked monospaced wordmark.
+"""Writes out/index.html: round 17 of the svg2hw redesign, the logo: the stacked capitals.
 
-Round 15 feedback (18 logos): the stacked, monospaced ones ("svg" over "2hw", a 3 by 2 grid of
-letters) are the direction; make about three times more versions around that design.
-This round: the same design in twelve monospaced fonts, then treatments (weight, case, where
-the lime goes, cursor, cells, tiles, a tall 2) in JetBrains Mono.
+Round 16 feedback (27 stacked monospaced logos): 14 Capitals ("SVG" over "2HW", JetBrains Mono,
+lime 2) is promising; make more variations of it.
+This round: the capitals in twelve monospaced fonts (plus Martian Mono condensed and expanded),
+then treatments and tiles, mostly in JetBrains Mono.
 
 Each logo is written in em units, so the same HTML shows large (84 px) and at the app corner's
 size (21 px); the favicon is its own 32 by 32 SVG.
@@ -79,57 +79,67 @@ def add(group, name, html, favicon, note=''):
     LOGOS.append((group, name, html, favicon, note))
 
 
-G = 'Fonts'
-FONTS_LIST = [('JetBrains Mono', 800, .78, 'Sharp, tall letters, the one from last round'), ('Space Mono', 700, .78, 'Retro, round, quirky g'),
-              ('IBM Plex Mono', 700, .78, 'Technical, slab-like'), ('Martian Mono', 700, .66, 'Wide and heavy'),
-              ('DM Mono', 500, .78, 'Light and soft'), ('Geist Mono', 700, .78, 'Clean and neutral'),
-              ('Fragment Mono', 400, .78, 'Helvetica-like, one weight'), ('Azeret Mono', 800, .74, 'Geometric, very bold'),
-              ('Red Hat Mono', 700, .78, 'Friendly, rounded corners'), ('Fira Code', 700, .78, 'Coder font, narrow'),
-              ('Source Code Pro', 800, .78, 'Classic, black weight'), ('Chivo Mono', 800, .76, 'Grotesque, punchy')]
+U = 'upper'
+G = 'Fonts, capitals'
+FONTS_LIST = [('JetBrains Mono', 800, .72, 'The one you picked'), ('Space Mono', 700, .72, 'Round, retro'),
+              ('IBM Plex Mono', 700, .72, 'Slab serifs on I-like letters'), ('Martian Mono', 700, .62, 'Wide and heavy'),
+              ('DM Mono', 500, .72, 'Light and soft'), ('Geist Mono', 700, .72, 'Clean and neutral'),
+              ('Fragment Mono', 400, .72, 'Thin, one weight'), ('Azeret Mono', 800, .68, 'Geometric, very bold'),
+              ('Red Hat Mono', 700, .72, 'Friendly'), ('Fira Code', 700, .72, 'Narrow coder font'),
+              ('Source Code Pro', 800, .72, 'Black weight'), ('Chivo Mono', 800, .70, 'Punchy grotesque')]
 for name, weight, size, note in FONTS_LIST:
-    leading = 1 if name in ('Martian Mono', 'Azeret Mono') else .9
-    add(G, name, stacked(mono(name), weight, size, leading), fav(mono(name), weight), note)
+    add(G, name, stacked(mono(name), weight, size, .92, case=U), fav(mono(name), weight, case=U), note)
+MM = mono('Martian Mono')
+add(G, 'Martian Mono condensed', stacked(MM, 800, .72, .92, case=U, extra='font-stretch:75%'),
+    fav(MM, 800, case=U), 'Martian at its narrowest width, tall and tight')
+add(G, 'Martian Mono expanded', stacked(MM, 800, .56, .95, case=U, extra='font-stretch:112.5%'),
+    fav(MM, 800, case=U), 'Martian at its widest, a flat block')
 
-G = 'Treatments, JetBrains Mono'
-add(G, 'Light to bold', f'<span class="logo" style="font-family:{JB};font-size:.78em"><span style="font-weight:300">svg</span><span style="font-weight:800"><span class="lime">2</span>hw</span></span>',
-    fav(weight=800), 'svg light, 2hw heavy: thin vector in, solid shapes out')
-add(G, 'Capitals', stacked(case='upper', size=.72), fav(case='upper'), 'SVG over 2HW')
-add(G, 'Faint input', stacked(top='faint'), fav(top=FAINT), 'svg faint, lime 2, hw ink')
-add(G, 'Lime output', stacked(two='faint', hw='lime'), fav(two=FAINT, hw=LIME), 'hw in lime, 2 faint')
-add(G, 'No lime', stacked(two=''), fav(two=INK), 'All ink')
-add(G, 'Tight', stacked(leading=.74), fav(), 'Lines nearly touching, one block')
-add(G, 'Tracked out', stacked(weight=700, size=.6, spacing='.18em', leading=1.05), fav(weight=700), 'Wide letter spacing')
-add(G, 'Cursor', stacked().replace('</span></span></span>', f'</span><span style="display:inline-block;width:.46em;height:.7em;margin-left:.08em;vertical-align:-.02em;background:{LIME}"></span></span></span>').replace('<span class="lime">2</span>', '2'),
-    icon(ftext(3, 15, 'svg', INK, JB, 800, 14, 20) + ftext(3, 29, '2hw', INK, JB, 800, 14, 20) + f'<rect x="24.5" y="18" width="5" height="11" fill="{LIME}"/>'),
-    'A lime block cursor after hw, like a terminal')
-CELLS = ''.join(f'<span style="display:inline-flex;align-items:center;justify-content:center;width:.86em;height:1em;background:{RAISED};border-radius:.1em;color:{LIME if c == "2" else INK}">{c}</span>'
-                for c in 'svg2hw')
-add(G, 'Cells', f'<span style="display:grid;grid-template-columns:repeat(3,auto);gap:.08em;font-family:{JB};font-weight:800;font-size:.6em;line-height:1">{CELLS}</span>',
+G = 'Treatments, JetBrains Mono capitals'
+add(G, 'Light to heavy', f'<span class="logo" style="font-family:{JB};font-size:.72em;line-height:.92"><span style="font-weight:300">SVG</span><span style="font-weight:800"><span class="lime">2</span>HW</span></span>',
+    fav(case=U), 'SVG light, 2HW heavy')
+add(G, 'Faint input', stacked(size=.72, leading=.92, case=U, top='faint'), fav(case=U, top=FAINT), 'SVG faint')
+add(G, 'Lime output', stacked(size=.72, leading=.92, case=U, two='faint', hw='lime'), fav(case=U, two=FAINT, hw=LIME), 'HW in lime, 2 faint')
+add(G, 'Lime 2HW', stacked(size=.72, leading=.92, case=U, two='lime', hw='lime'), fav(case=U, hw=LIME), 'The whole second line in lime')
+add(G, 'No lime', stacked(size=.72, leading=.92, case=U, two=''), fav(case=U, two=INK), 'All ink')
+add(G, 'Solid block', stacked(size=.72, leading=.8, case=U), fav(case=U), 'Lines almost touching, one block')
+add(G, 'Airy', stacked(weight=700, size=.6, leading=1.15, case=U, spacing='.14em'), fav(weight=700, case=U), 'Spaced out, lighter')
+add(G, 'Cursor', stacked(size=.72, leading=.92, case=U, two='').replace('HW</span></span></span>', f'HW</span><span style="display:inline-block;width:.42em;height:.72em;margin-left:.1em;vertical-align:-.02em;background:{LIME}"></span></span></span>'),
+    icon(ftext(3, 15, 'SVG', INK, JB, 800, 14, 20) + ftext(3, 29, '2HW', INK, JB, 800, 14, 20) + f'<rect x="25" y="18.5" width="4.5" height="10.5" fill="{LIME}"/>'),
+    'Lime block cursor')
+UCELLS = ''.join(f'<span style="display:inline-flex;align-items:center;justify-content:center;width:.9em;height:1em;background:{RAISED};border-radius:.1em;color:{LIME if c == "2" else INK}">{c}</span>'
+                 for c in 'SVG2HW')
+add(G, 'Keys', f'<span style="display:grid;grid-template-columns:repeat(3,auto);gap:.08em;font-family:{JB};font-weight:800;font-size:.56em;line-height:1">{UCELLS}</span>',
     icon(''.join(f'<rect x="{1 + (i % 3) * 10.3:.1f}" y="{3 + (i // 3) * 13.5}" width="9.4" height="12.5" rx="1.5" fill="{RAISED}"/>' for i in range(6))
-         + ''.join(ftext(2.8 + (i % 3) * 10.3, 13.2 + (i // 3) * 13.5, c, LIME if c == '2' else INK, JB, 800, 11) for i, c in enumerate('svg2hw'))),
-    'Each letter on its own raised cell, like keys')
-TALL2 = (f'<span style="display:inline-flex;align-items:center;gap:.04em;font-family:{JB};font-weight:800;line-height:.9">'
-         f'<span class="lime" style="font-size:1.56em;line-height:.8">2</span>'
-         f'<span style="display:flex;flex-direction:column;font-size:.78em"><span>svg</span><span>hw</span></span></span>')
-add(G, 'Tall 2', TALL2, icon(ftext(1, 29, '2', LIME, JB, 800, 34, 15) + ftext(17, 15, 'svg', INK, JB, 800, 11, 14) + ftext(17, 29, 'hw', INK, JB, 800, 11, 10)),
-    'A lime 2 two lines tall, svg over hw beside it')
-add(G, 'Outline input', stacked(top='').replace('<span class="">svg</span>', f'<span style="color:transparent;-webkit-text-stroke:.025em {INK}">svg</span>'),
-    icon(f'<text x="3" y="15" font-size="14" font-weight="800" fill="none" stroke="{INK}" stroke-width=".8" style="font-family:{JB}" textLength="26" lengthAdjust="spacingAndGlyphs">svg</text>'
-         + ftext(3, 29, '2', LIME, JB, 800, 14, 26 / 3) + ftext(3 + 26 / 3, 29, 'hw', INK, JB, 800, 14, 52 / 3)),
-    'svg as an outline (a path), 2hw solid (filled shapes)')
+         + ''.join(ftext(2.6 + (i % 3) * 10.3, 13.6 + (i // 3) * 13.5, c, LIME if c == '2' else INK, JB, 800, 11) for i, c in enumerate('SVG2HW'))),
+    'Each letter on a raised key')
+UTALL = (f'<span style="display:inline-flex;align-items:center;gap:.05em;font-family:{JB};font-weight:800;line-height:.92">'
+         f'<span class="lime" style="font-size:1.5em;line-height:.74">2</span>'
+         f'<span style="display:flex;flex-direction:column;font-size:.72em"><span>SVG</span><span>HW</span></span></span>')
+add(G, 'Tall 2', UTALL, icon(ftext(1, 29, '2', LIME, JB, 800, 34, 14) + ftext(16.5, 15, 'SVG', INK, JB, 800, 11, 14.5) + ftext(16.5, 29, 'HW', INK, JB, 800, 11, 10)),
+    'A lime 2 two lines tall')
+add(G, 'Outline input', stacked(size=.72, leading=.92, case=U).replace('<span class="">SVG</span>', f'<span style="color:transparent;-webkit-text-stroke:.025em {INK}">SVG</span>'),
+    icon(f'<text x="3" y="15" font-size="14" font-weight="800" fill="none" stroke="{INK}" stroke-width=".8" style="font-family:{JB}" textLength="26" lengthAdjust="spacingAndGlyphs">SVG</text>'
+         + ftext(3, 29, '2', LIME, JB, 800, 14, 26 / 3) + ftext(3 + 26 / 3, 29, 'HW', INK, JB, 800, 14, 52 / 3)),
+    'SVG as an outline, 2HW solid')
+BAR = (f'<span class="logo" style="font-family:{JB};font-weight:800;font-size:.72em;line-height:.92;gap:.12em">'
+       f'<span>SVG</span><span style="align-self:stretch;height:.09em;background:{LIME}"></span><span>2HW</span></span>')
+add(G, 'Lime bar', BAR, icon(ftext(3, 13, 'SVG', INK, JB, 800, 12, 26) + f'<rect x="3" y="15" width="26" height="2" fill="{LIME}"/>' + ftext(3, 29, '2HW', INK, JB, 800, 12, 26)),
+    'A lime bar between the lines, like a fraction')
+add(G, 'Space Mono, no lime', stacked(mono('Space Mono'), 700, .72, .92, case=U, two=''), fav(mono('Space Mono'), 700, case=U, two=INK), 'Space Mono all ink')
 
-G = 'On a tile'
+G = 'On a tile, capitals'
 PAD = 'display:inline-flex;padding:.24em .28em;border-radius:.14em'
-add(G, 'Raised tile', f'<span style="{PAD};background:{RAISED}">{stacked(size=.62)}</span>', fav(bg=RAISED, inset=5), 'The page\'s raised color')
-add(G, 'Lime tile', f'<span style="{PAD};background:{LIME};color:{BG}">{stacked(size=.62, two="")}</span>', fav(top=BG, two=BG, hw=BG, bg=LIME, inset=5), 'Dark letters on lime')
-add(G, 'Ink tile', f'<span style="{PAD};background:{INK};color:{BG}">{stacked(size=.62, two="")}</span>', fav(top=BG, two=BG, hw=BG, bg=INK, inset=5), 'Dark letters on ink')
-add(G, 'Split tile', f'<span style="display:inline-flex;flex-direction:column;border-radius:.14em;overflow:hidden;font-family:{JB};font-weight:800;font-size:.62em;line-height:1">'
-                     f'<span style="padding:.16em .28em .08em;background:{RAISED}">svg</span><span style="padding:.08em .28em .16em;background:{LIME};color:{BG}">2hw</span></span>',
-    icon(f'<rect width="32" height="16" rx="0" fill="{RAISED}"/><rect y="16" width="32" height="16" fill="{LIME}"/>'
-         + ftext(5, 13.5, 'svg', INK, JB, 800, 12, 22) + ftext(5, 28, '2hw', BG, JB, 800, 12, 22)),
-    'svg on the raised color, 2hw on lime')
+add(G, 'Raised tile', f'<span style="{PAD};background:{RAISED}">{stacked(size=.58, leading=.92, case=U)}</span>', fav(bg=RAISED, inset=5, case=U), 'The raised color')
+add(G, 'Lime tile', f'<span style="{PAD};background:{LIME};color:{BG}">{stacked(size=.58, leading=.92, case=U, two="")}</span>', fav(top=BG, two=BG, hw=BG, bg=LIME, inset=5, case=U), 'Dark on lime')
+add(G, 'Ink tile', f'<span style="{PAD};background:{INK};color:{BG}">{stacked(size=.58, leading=.92, case=U, two="")}</span>', fav(top=BG, two=BG, hw=BG, bg=INK, inset=5, case=U), 'Dark on ink')
+add(G, 'Split tile', f'<span style="display:inline-flex;flex-direction:column;border-radius:.14em;overflow:hidden;font-family:{JB};font-weight:800;font-size:.58em;line-height:1">'
+                     f'<span style="padding:.18em .28em .1em;background:{RAISED}">SVG</span><span style="padding:.1em .28em .18em;background:{LIME};color:{BG}">2HW</span></span>',
+    icon(f'<rect width="32" height="16" fill="{RAISED}"/><rect y="16" width="32" height="16" fill="{LIME}"/>'
+         + ftext(5, 13.5, 'SVG', INK, JB, 800, 12, 22) + ftext(5, 28.5, '2HW', BG, JB, 800, 12, 22)),
+    'SVG on raised, 2HW on lime')
 
-FAMILY_NAMES = ['JetBrains+Mono:wght@300;700;800', 'Space+Mono:wght@700', 'IBM+Plex+Mono:wght@700', 'Martian+Mono:wght@700',
+FAMILY_NAMES = ['JetBrains+Mono:wght@300;700;800', 'Space+Mono:wght@700', 'IBM+Plex+Mono:wght@700', 'Martian+Mono:wdth,wght@75..112.5,700..800',
                 'DM+Mono:wght@500', 'Geist+Mono:wght@700', 'Fragment+Mono', 'Azeret+Mono:wght@800', 'Red+Hat+Mono:wght@700',
                 'Fira+Code:wght@700', 'Source+Code+Pro:wght@800', 'Chivo+Mono:wght@800', 'Bricolage+Grotesque:opsz,wght@12..96,400..800']
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?'
@@ -149,9 +159,9 @@ for group, name, html, favicon, note in LOGOS:
 sections += '</div></section>'
 
 page = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 16</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 17</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw logo, round 16</h1><p>The stacked monospaced wordmark, {n} ways: twelve fonts, then treatments and tiles in JetBrains Mono. Each card: large, the app corner's size, favicon at 32 and 16 px.</p></header>
+<header><h1>svg2hw logo, round 17</h1><p>The stacked capitals, {n} ways: fonts, then treatments and tiles. Each card: large, the app corner's size, favicon at 32 and 16 px.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(page, encoding='utf8')
