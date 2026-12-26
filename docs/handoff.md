@@ -1,14 +1,8 @@
 # Handoff
 
 ## TL;DR
-- **Next: the logo.** Round 23: monospaced fonts in aligned columns (round 22 was rejected: strange, V and H not aligned). Before that, round 22 set 20
-  real Google Fonts by the rules the user settled on: "SVG" over "2HW", one typeface, the block a
-  square with the same gap between letters and between lines, solid and bold, readable at 16 px,
-  lime 2. Waiting for the pick. `fonts.json` holds the outlines (fontTools script in the session
-  scratchpad, not in the repo). Learned: abstract marks, decorations (outlines, anchors, wheels,
-  dot grids) and self-drawn letters were all rejected; letters must look like one real font.
-  Martian Mono expanded was the font liked most before. Wide display fonts can't make the square
-  without heavy squeezing. Then put the logo in the app: corner and favicon.
+- **Next: the logo.** Mockup round 23 (`design/mockups/build.py`, http://localhost:5180/) is
+  waiting for the user's verdict. See "The logo so far" below for every rule and rejection.
 - The first screen is done (`a810239`): round 12 option 1, "Same layout, waiting". Before a file
   is loaded the normal layout shows: `ViewerArea` with `file === null` says "Drop an SVG here",
   `SettingsPanel` with `fileName === null` shows "No file yet", the settings faint and `inert`,
@@ -22,6 +16,31 @@
 - Repo is public: `woman.svg` and `vase.svg` are third-party art, gitignored, never commit them.
 - Mockups: `python design/mockups/build.py` writes `out/index.html`; each round rewrites the
   script (older rounds are in git history).
+
+## The logo so far (rounds 13 to 23)
+- Settled: the words "SVG" over "2HW", capitals, one real typeface, lime 2 (rest ink), solid
+  fills, no small details, readable at 16 px. The whole block is a square, the letters line up in
+  columns (V over H), and every gap (between letters and between the lines) is the same.
+- Rejected, don't repeat: abstract marks (half-smooth disc, wheels, curves), shape sets, outlines
+  or unfilled letters, anchor points, cars and wheels, dot grids, editor selection boxes, bands,
+  self-drawn letters (grid cells or a monoline typeface: "strange, like nothing I've seen"),
+  condensed fonts set edge to edge (columns broke, looked strange).
+- Liked along the way: Martian Mono expanded (round 17, #14) was the favorite font; stacked
+  monospaced capitals (rounds 15 to 17) were "promising".
+- Round 23 now: monospaced fonts, each letter scaled horizontally to one column width so all gaps
+  are exact; m = (2h - g) / 3 with g = 0.14 h. Only five fonts stay within 80 to 115% per letter:
+  Martian Mono (wdth 75), Inconsolata (wdth 80 and 85), Ubuntu Mono, Kode Mono. Earlier versions of
+  round 23 clipped W (columns sized by H) and then had uneven gaps (letters narrower than columns).
+- The tension: an exact square with equal gaps needs letters about 0.6 of their height wide, and
+  equal gaps with aligned columns need equal letter widths. Most fonts can't do both unchanged.
+  Offer relaxing the square (slightly wider) if the user wants fonts untouched.
+- Tools: `fonts.json` (outlines of the fonts, from `fonts.py` in the session scratchpad, a
+  fontTools script that downloads Google Fonts TTFs with an old user agent; not in the repo) and
+  `glyphs.json` (Martian Mono outlines, round 18 and 19). Screenshots need puppeteer with
+  `waitUntil: networkidle0` and `document.fonts.ready`; a plain headless screenshot runs before
+  web fonts load. Save each screenshot under a new file name: re-reading a file name can show an
+  old copy.
+- After the pick: put the logo in the app (the corner wordmark and the favicon).
 
 ## Design rules the user set (keep them)
 - Portfolio look (nassinger.com, source `~/projects/portfolio`, tokens in

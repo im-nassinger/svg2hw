@@ -6,10 +6,10 @@ the columns. The stacked capitals liked in rounds 15 to 17 were monospaced, wher
 This round: monospaced fonts only, each letter centered in its column so S V G sit over 2 H W.
 Rules: one font; block square; the gap between columns (each as wide as the widest letter, so
 nothing overflows) equals the gap between the lines; solid and bold; lime 2.
-Round 23 feedback (2): the horizontal and vertical gaps differ. Letters narrower than their
-column leave wider visible gaps; now the line gap equals the average visible gap between
-neighboring letters (formula in font_block). Fonts too wide get the smallest even horizontal
-squeeze that keeps that gap at 0.12 h; more than 18% squeeze is left out.
+Round 23 feedback (2, 3): the horizontal and vertical gaps differ, even with the line gap set to
+the average letter gap. Equal gaps everywhere need equal letter widths, so each letter is now
+scaled horizontally to the column width; fonts whose letters change past 80 to 115%, or differ
+by more than 20% from each other, are left out.
 fonts.json: outlines from a fontTools script (session scratchpad, not in the repo).
 """
 import json, math, pathlib, os
@@ -147,45 +147,38 @@ FONT_DATA = json.load(open('fonts.json'))
 GAP_MIN = .12
 
 
-PAIRS = [('S', 'V'), ('V', 'G'), ('2', 'H'), ('H', 'W')]
+GAP = .14
 
 
 def font_block(font, color=lime2):
-    """The six letters in a 3 by 2 grid of columns; returns body, view and the horizontal scale.
+    """The six letters in a 3 by 2 grid, each fitted to the same width; returns body, view, scales.
 
-    Columns are as wide as the widest letter and letters are centered, so the columns line up.
-    The gap between the lines equals the average visible gap between neighboring letters.
-    With a column gap c, column width m and average neighbor width a (all times the scale sx):
-    visible gap v = c + m - a; square: 3m + 2c = 2h + v, so c = 2h - a - 2m and v = 2h - 2a - m.
+    Every letter is scaled horizontally to the column width m, so every gap is exactly g, across
+    and down. Square: 3m + 2g = 2h + g, so m = (2h - g) / 3.
     """
     gl = font['glyphs']
     h = font['cap']
-    m0 = max(gl[c]['w'] for c in 'SVG2HW')
-    a0 = sum(gl[x]['w'] + gl[y]['w'] for x, y in PAIRS) / (2 * len(PAIRS))
-    sx = 1
-    if 2 * h - 2 * a0 - m0 < GAP_MIN * h:  # too wide: squeeze until the visible gap is GAP_MIN
-        sx = (2 * h - GAP_MIN * h) / (2 * a0 + m0)
-    m, a = m0 * sx, a0 * sx
-    c = 2 * h - a - 2 * m
-    v = 2 * h - 2 * a - m
-    if c < 0:
-        return '', (0, 0, 1, 1), 0
+    g = GAP * h
+    m = (2 * h - g) / 3
+    scales = {ch: m / gl[ch]['w'] for ch in 'SVG2HW'}
     out = ''
     for r, row in enumerate(['SVG', '2HW']):
         for i, ch in enumerate(row):
-            x = i * (m + c) + (m - gl[ch]['w'] * sx) / 2
-            y = r * (h + v) + h - gl[ch]['base']
-            out += f'<path transform="translate({x:.1f} {y:.1f}) scale({sx:.3f} 1)" d="{gl[ch]["d"]}" fill="{color(ch)}"/>'
-    side = 2 * h + v
-    return out, (0, 0, side, side), sx
+            x = i * (m + g)
+            y = r * (h + g) + h - gl[ch]['base']
+            out += f'<path transform="translate({x:.1f} {y:.1f}) scale({scales[ch]:.3f} 1)" d="{gl[ch]["d"]}" fill="{color(ch)}"/>'
+    side = 2 * h + g
+    return out, (0, 0, side, side), scales
 
 
 GR = 'Monospaced, in columns'
 for font in FONT_DATA:
-    body, view, sx = font_block(font)
-    if sx < .82:
+    body, view, scales = font_block(font)
+    low, high = min(scales.values()), max(scales.values())
+    # Past these, letters look visibly squeezed, stretched, or unlike each other.
+    if low < .8 or high > 1.15 or high / low > 1.2:
         continue
-    note = font['note'] + (f' Squeezed to {sx * 100:.0f}% width.' if sx < .995 else ' Exact square, no squeeze.')
+    note = f'{font["note"]} Letters fitted to {low * 100:.0f} to {high * 100:.0f}% of their width.'
     add(GR, font['family'], body, view, note, view[2] * .07)
 
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet">'
