@@ -2,16 +2,17 @@
 
 ## TL;DR
 - Read from the game's TypeScript source (`~/projects/random/hw/happy-wheels-ts`), not guessed.
-- Art is drawn with **pixi.js 6.5.10**: cubic curves flattened adaptively, fills triangulated by
-  **earcut**, outlines as 1px native lines, opacity on the sprite.
-- Earcut is why holes need care: a hole is empty only if it runs **opposite** to its outer ring and its
-  bridge **crosses nothing**. The converter now makes sure of both.
-- The app's preview uses the same library and the same calls, so it shows what the game shows. A Diff
-  view compares it with the source SVG pixel by pixel.
+- Art is drawn with **pixi.js 6.5.10**: cubic curves flattened adaptively, outlines as 1px native lines,
+  opacity on the sprite. Fills are **not** Pixi's earcut: the game swaps in **libtess2** (WASM) with
+  the **even-odd** rule.
+- So one art loop can hold many subpaths joined by zero-width bridges: the bridges cancel out and holes
+  are empty whichever way they run.
+- The app's preview uses the same library, the same draw calls and the same triangulator, so it shows
+  what the game shows. A Diff view compares it with the source SVG pixel by pixel.
 
 ## Where it is in the game code
 
-All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the shim.
+All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the last two rows (from the repo root).
 
 | What | File |
 |---|---|
@@ -22,6 +23,7 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the sh
 | Scale clamp (0.1x to 10x), opacity clamp | `editor/ArtShape.ts`, `editor/RefShape.ts` |
 | Groups (`x`, `y`, `r`, `ox`, `oy`) | `editor/RefGroup.ts`, `SaverLoader.ts` |
 | Flash `Graphics` → Pixi | `src/flash/display/Graphics.ts` |
+| Fill triangulation (libtess2, even-odd) | `modules/23549.ts` installs `triangulatePolygon` from `modules/70726.part2.ts` |
 | Editor vertex and handle markers | `editor/vertedit/BezierVert.ts`, `BezierHandle.ts` |
 
 ## Facts that matter for the converter
@@ -38,27 +40,29 @@ All paths are under `happy-wheels-ts/src/com/totaljerkface/game/`, except the sh
 - **Outline.** `lineStyle(0, color)` in the shim is a 1px native (hairline) line, whatever the zoom.
 - **Opacity.** `p10 / 100` on the sprite (or graphics). Fill and outline are both drawn at full alpha
   inside it.
-- **Fill.** Pixi flattens each curve into `ceil(length / 10)` pieces (8 to 2048), fixes the ring's
-  orientation, then calls earcut on the single ring. There is no even-odd or non-zero rule: earcut
-  needs a simple or weakly simple polygon. A hole joined by a back-and-forth bridge is fine if the hole
-  runs the other way and the bridge crosses nothing. Otherwise earcut makes overlapping triangles and
-  the hole comes out filled. Checked on real Pixi in a browser (the example donut was filled before
-  the fix).
+- **Fill.** Pixi flattens each curve into `ceil(length / 10)` pieces (8 to 2048). The game replaces
+  `graphicsUtils.buildPoly.triangulate` with libtess2 (the WASM build when available, which is every
+  modern browser; tess2.js otherwise) using winding rule ODD. NaN coordinates become 0, and if
+  tessellation throws, the shape draws no fill. A path's subpaths can share one loop: the
+  back-and-forth bridges add nothing under even-odd.
+- Found the hard way: the first version of the preview used Pixi's stock earcut, and city.svg looked
+  wrong in it while the real game showed it right.
 
 ## What the converter does about it
-- `fillShapes.ts` sorts a path's subpaths into outer rings, holes and redundant rings using the SVG
-  `fill-rule`, then makes one art shape per outer ring.
-- `bridgeHoles.ts` bridges holes the way earcut does internally: left to right, each hole joins the
-  first edge hit by a ray going left from its leftmost point. Curves are split exactly where a bridge
-  lands, so nothing changes visually.
-- When subpaths cross each other or themselves, no such structure exists. The exact filled area is then
-  computed with Clipper and written with straight edges, and a warning is shown.
-- Tests: `gameFill.test.ts` checks holes with Pixi's own flattening and earcut, without a GPU.
+- One art shape per SVG path (and one per stroke outline). `fillShapes.ts` builds its loop:
+  - `fill-rule="evenodd"`: every subpath goes in as drawn.
+  - nonzero: rings that change nothing (a same-direction ring inside a filled one) are left out, so
+    even-odd gives the nonzero result. If subpaths cross, no such choice exists: the exact filled area
+    is computed with Clipper and written with straight edges, and a warning is shown.
+- `bridgeHoles.ts` joins the rings with bridges going straight left from each ring's leftmost point to
+  the first edge hit, so a bridge never crosses another ring. That only matters with an outline
+  (`p9`), where bridges are drawn. Curves are split exactly where a bridge lands.
+- Tests: `gameFill.test.ts` checks fills with Pixi's flattening and the same libtess build, no GPU.
 
 ## The preview (`app/src/lib/GameScene.ts`, `components/LevelViewer`)
 - `levelModel.ts` reads the XML with the loader rules above.
 - `GameScene` draws each art shape with the same calls as `getFlatSprite`, on pixi.js 6.5.10 with
-  antialias on (as on desktop).
+  antialias on (as on desktop), after `gameTriangulation.ts` installed the game's libtess fill.
 - **Views**: Game, Source (the SVG drawn by the browser in the same frame) and Diff. The Diff view marks
   in red what only the game draws and in blue what the game is missing. A differing pixel counts only
   when its 4 neighbours differ too, so antialiasing seams don't count. "x% differs" is measured over

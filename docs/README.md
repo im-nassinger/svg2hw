@@ -12,7 +12,7 @@ paths to it below refer to a local copy).
 | [reference-converter.md](reference-converter.md) | How the original Python SVG converter (converter 5) maps SVG paths to art shapes, including its tricks and bugs |
 | [svg-mapping-plan.md](svg-mapping-plan.md) | How SVG features map to LevelXML, plus open questions to verify in-game |
 | [other-objects.md](other-objects.md) | Joints, special items, text, triggers (reference only, not needed for v1) |
-| [game-rendering.md](game-rendering.md) | **How the game draws art** (from its TS source): earcut fills, holes, scaling, `f`; and the game-accurate preview with Diff and Handles |
+| [game-rendering.md](game-rendering.md) | **How the game draws art** (from its TS source): even-odd libtess fills, holes, scaling, `f`; and the game-accurate preview with Diff and Handles |
 | [handoff.md](handoff.md) | Where the last session stopped and what to do next |
 | `../app/README.md` | The web app: how to run it, code map, vertex-loop rules |
 | `wiki-source/` | Raw wikitext snapshots of the fandom pages (fetched 2026-12-16) |

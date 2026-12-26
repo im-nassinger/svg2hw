@@ -2,8 +2,9 @@
 
 > **Status 2026-12-26:** implemented in `app/` (Vite + React). Placement: **Centered** (default) or
 > **Shared frame**. Strokes: **Full width** (outlined as filled art, default), **1px line** (the game's
-> outline; stroke-only paths become open art, `f="f"`) or **Ignore**. Fills honour `fill-rule` and
-> are cut for earcut (see game-rendering.md). The preview uses the game's renderer.
+> outline; stroke-only paths become open art, `f="f"`) or **Ignore**. Each path is one shape; fills
+> honour `fill-rule` under the game's even-odd fill (see game-rendering.md). The preview uses the
+> game's renderer and triangulator.
 > Not done yet: merging same-color paths, vertex simplification, curve fitting of stroke outlines.
 
 Working notes for the converter design. The pipeline: parse SVG → flatten to absolute-coordinate
@@ -61,7 +62,7 @@ game's own draw calls. A Diff view compares it with the source pixel by pixel. S
 1. ~~Origin of vertex coords~~: **offsets from (`p0`, `p1`)**, confirmed in the game code: the art
    sprite sits at (`p0`, `p1`) and draws its vertices as they are (ArtShape.getFlatSprite).
 2. ~~Handle frame~~: **offsets from their own vertex**, confirmed (ArtShape adds the vertex to each handle).
-3. ~~Fill rule~~: **neither, it is earcut** (pixi.js 6). See game-rendering.md.
+3. ~~Fill rule~~: **even-odd** (libtess2, replacing Pixi's earcut). See game-rendering.md.
 4. ~~Group `ox`/`oy`~~: the group sits at (`x`, `y`), rotated by `r`, and its shapes are drawn shifted
    by (`ox`, `oy`) (RefGroup.offset). With `ox = -x` children are effectively absolute.
 5. Does a large `n` (thousands) import reliably, and what's a practical per-shape vertex cap for performance?

@@ -24,15 +24,16 @@ npm run build      # static site in dist/
 | `svgExtract.ts` | Walks the SVG: bakes nested transforms, `<use>`, basic shapes → paths, skips `defs`/hidden. Paint comes from `getComputedStyle` on a sanitised copy inside a closed shadow root (full CSS cascade, without leaking the SVG's `<style>` into the page). Gradients → average stop color. |
 | `color.ts` | CSS color → `0xRRGGBB` + alpha (falls back to the browser's parser). |
 | `levelxml.ts` | Shapes → art shapes → XML. Placement **Centered** / **Shared frame**; strokes **Full width** / **1px line** / **Ignore**. |
-| `fillShapes.ts` | A fill (any subpaths, nonzero/evenodd) → loops earcut fills right: outer rings, reversed holes, crossing paths → Clipper. |
-| `bridgeHoles.ts` | Joins holes into their ring the way earcut does (ray to the left, splitting curves exactly). |
+| `fillShapes.ts` | A fill (any subpaths, nonzero/evenodd) → one loop the game's even-odd fill draws right: drops redundant nonzero rings, crossing nonzero paths → Clipper. |
+| `bridgeHoles.ts` | Joins rings into one loop with short bridges that cross nothing (ray to the left, splitting curves exactly). |
+| `gameTriangulation.ts` | The game's fill: libtess2 (tess2-wasm), even-odd, installed into Pixi. |
 | `segmentMath.ts` | Evaluate, split and solve one line or cubic segment. |
 | `strokeOutline.ts`, `flatten.ts`, `dash.ts` | Stroke → filled polygons: flatten, dash, offset with caps/joins (Clipper), in local space. |
 | `clipperPolygons.ts`, `hwVertex.ts` | Small shared helpers (Clipper paths and trees, the art vertex type). |
 | `levelModel.ts` | Reads LevelXML art like the game's loader (ids, `f`, scale rules, groups). |
 | `GameScene.ts` | Draws the level with pixi.js 6.5.10 and the game's draw calls, plus the editor's handles. |
 | `sourceRaster.ts`, `pixelDiff.ts`, `viewTransform.ts` | Source SVG in the same frame, pixel diff, zoom and pan math. |
-| `gameFill.testutil.ts` | Test helper: which points the game fills (Pixi flattening + earcut, no GPU). |
+| `gameFill.testutil.ts` | Test helper: which points the game fills (Pixi flattening + libtess, no GPU). |
 
 UI: `components/LevelViewer` (Game / Source / Diff, Handles, zoom and pan) and `components/FileList`
 (several SVGs, `[` and `]`). See `../docs/game-rendering.md`.

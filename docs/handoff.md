@@ -15,18 +15,16 @@ toggle for the editor's Bezier handles.
 
 ## Done
 - Strokes: Full width (default), 1px line (open art `f="f"`), Ignore. Details: svg-mapping-plan.md.
-- Fills: fill-rule honoured, one shape per outer ring, holes reversed and bridged earcut-style, crossing
-  paths → Clipper outline. Why: game-rendering.md.
-- Preview: pixi.js 6.5.10 with the game's draw calls, Diff with a "% differs" readout, Handles, zoom and
+- Fills: the game fills even-odd with libtess (not earcut, found after the user checked city.svg in
+  game). One shape per path, nonzero handled by dropping redundant rings or a Clipper outline. Why:
+  game-rendering.md.
+- Preview: pixi.js 6.5.10 with the game's draw calls and libtess fill, Diff with a "% differs" readout, Handles, zoom and
   pan, file list with `[` / `]`.
-- Checked against the samples in a headless Chrome: city.svg went from 3.9% to 0.1% differing,
-  jim_wizard from 0.5% to under 0.1%. tseries' 1.5% comes from an embedded JPEG (now warned about).
+- Checked in a headless Chrome: every sample is under 0.1% differing except tseries (1.5%, an embedded
+  JPEG, warned about). The user confirmed city.svg in the real game looks like Source.
 
 ## Not done / next ideas
-- Not verified in the real game yet: paste one converted level (for example the example drawing or
-  city.svg) into the editor and compare it with the Game view.
-- More shapes than before: one per outer ring (city.svg: 16 → 1203). A "merge" option could bridge
-  same-color rings together where the bridges cross nothing.
+- Merge same-color paths into one shape (even-odd makes it safe when they don't overlap).
 - Stroke outlines are flattened (many straight vertices). Curve fitting would cut vertex counts.
 - Clipper squares miters past the limit where SVG bevels them.
 - Diff scores are only measured for files you open.

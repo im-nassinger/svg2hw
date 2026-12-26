@@ -107,13 +107,12 @@ Whether the *center* used for scaling is (`p0`,`p1`) or the bbox middle matters 
 ## Closing, holes, multiple subpaths
 - An art shape is a single vertex loop. With `f="t"` it closes last → first and is filled; with `f="f"`
   it stays open.
-- There is no native hole/compound-path support. The fill is **earcut** (pixi.js 6), not even-odd or
-  non-zero. A hole only comes out empty when it runs the **opposite way** to the outer ring and is
-  joined by a zero-width bridge that **crosses nothing**. A same-direction hole, or a bridge across
-  another ring, makes earcut fill over the hole. Details and what the converter does:
-  [game-rendering.md](game-rendering.md).
-- Converter 5 chains every subpath into one loop with bridges back to the first point and never fixes
-  the direction, so many of its holes are filled in game.
+- There is no native hole/compound-path support, but the fill is **even-odd** (the game swaps Pixi's
+  earcut for libtess2 with the odd winding rule). So subpaths can be chained into one loop with
+  zero-width bridges: the bridges cancel out and holes come out empty whichever way they run.
+  Non-zero SVG fills need care where rings overlap. Details: [game-rendering.md](game-rendering.md).
+- Converter 5 chains every subpath into one loop with bridges back to the first point. That works in
+  game for even-odd shapes; with an outline (`p9`) the bridges are drawn.
 
 ## Editor-side trivia that matters
 - Art with only 2 vertices that loops back to the first one is invisible.
