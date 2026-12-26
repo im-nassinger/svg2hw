@@ -1,16 +1,11 @@
-"""Writes out/index.html: round 19 of the svg2hw redesign, the logo: bold, solid, readable small.
+"""Writes out/index.html: round 20 of the svg2hw redesign, the logo: the rounded grid capitals, square.
 
-Round 18 feedback: mostly trash. A logo must not have small details, it has to look good small:
-no dotted backgrounds, no putting the name in a car with wheels, no unfilled letters with thin
-outlines. Don't do just anything and call it creative.
-Earlier: the stacked capitals "SVG" over "2HW" are the direction; the font liked most is Martian
-Mono expanded (SemiExpanded ExtraBold).
-
-This round, every logo is solid fills only, judged at 16 and 32 px first:
-- Built from shapes: capitals drawn on a coarse grid with only squares, quarter circles or
-  triangles, the basic shapes of the level editor. "SVG" over "2HW" is a 17 by 11 grid.
-- Martian, bolder: the font as one solid mass: fused lines, knocked out of lime, a diagonal
-  color split, very angular letters (glyphs.json "chunky", simplified within 110 font units).
+Round 19 feedback: try 2 (squares and quarter circles) but with a better V and W (they look
+strange), make the whole "SVG" over "2HW" block a square (it was wider than tall), and keep the
+spacing between letters the same on the x and y axis.
+Square with equal gaps: letters w wide and h tall with a gap g need 3w + 2g = 2h + g. Here
+w = 5, h = 8, g = 1: a 17 by 17 block. This round compares V and W drawings on that grid.
+Rounds 1 to 19 are in git history; glyphs.json (Martian Mono outlines) is from round 18 and 19.
 """
 import json, math, pathlib, os
 
@@ -56,7 +51,7 @@ CORNERS = {'tl': (0, 0), 'tr': (1, 0), 'br': (1, 1), 'bl': (0, 1)}
 OPPOSITE = {'tl': 'br', 'tr': 'bl', 'br': 'tl', 'bl': 'tr'}
 # Letters on a 3 by 5 grid. '#' full, '.' empty; a b c d are quarter circles rounded at the
 # top-left, top-right, bottom-right and bottom-left corner; 1 2 3 4 are triangles that cut off
-# the same corners.
+# the same corners; u is a half disc (a rounded tip) and v a triangle pointing down (a sharp tip).
 ROUND = dict(zip('abcd', ['tl', 'tr', 'br', 'bl']))
 TRI = dict(zip('1234', ['tl', 'tr', 'br', 'bl']))
 ROUNDED = {
@@ -95,6 +90,11 @@ def cell(kind, x, y, fill):
         ak = math.atan2(corner(k, x, y)[1] - center[1], corner(k, x, y)[0] - center[0])
         sweep = 1 if abs(math.remainder(a1 + math.pi / 4 - ak, 2 * math.pi)) < .1 else 0
         return f'<path d="M{center[0]} {center[1]}L{p1[0]} {p1[1]}A{CELL} {CELL} 0 0 {sweep} {p2[0]} {p2[1]}Z" fill="{fill}" stroke="{fill}" stroke-width="8"/>'
+    if kind == 'u':  # a half disc hanging from the top edge: a rounded tip
+        r = CELL / 2
+        return f'<path d="M{x} {y}H{x + CELL}V{y + r}A{r} {r} 0 0 1 {x} {y + r}Z" fill="{fill}" stroke="{fill}" stroke-width="8"/>'
+    if kind == 'v':  # a triangle pointing down: a sharp tip
+        return f'<polygon points="{x},{y} {x + CELL},{y} {x + CELL / 2},{y + CELL}" fill="{fill}" stroke="{fill}" stroke-width="8" stroke-linejoin="round"/>'
     if kind in TRI:
         k = TRI[kind]
         pts = [corner(o, x, y) for o in CORNERS if o != k]
@@ -102,18 +102,19 @@ def cell(kind, x, y, fill):
     return ''
 
 
-def grid_block(style, color=lambda ch: INK):
-    """SVG over 2HW: three letters of 5 by 5 cells with 1 cell between them, two rows with 1 cell between."""
+def grid_block(letters, color=lambda ch: INK, gap=1):
+    """SVG over 2HW: letters on a grid with the same gap between letters and between the lines."""
+    w, h = len(letters['S'][0]), len(letters['S'])
     out = ''
     for r, word in enumerate(['SVG', '2HW']):
         for i, ch in enumerate(word):
-            for gy, row in enumerate(LETTERS[style][ch]):
+            for gy, row in enumerate(letters[ch]):
                 for gx, kind in enumerate(row):
-                    out += cell(kind, (i * 6 + gx) * CELL, (r * 6 + gy) * CELL, color(ch))
-    return out
+                    out += cell(kind, (i * (w + gap) + gx) * CELL, (r * (h + gap) + gy) * CELL, color(ch))
+    side_w, side_h = (3 * w + 2 * gap) * CELL, (2 * h + gap) * CELL
+    return out, (0, 0, side_w, side_h)
 
 
-GRID_VIEW = (0, 0, 17 * CELL, 11 * CELL)
 lime2 = lambda ch: LIME if ch == '2' else INK
 
 # Martian, bolder.
@@ -137,41 +138,55 @@ def add(group, name, body, view, note, pad):
     LOGOS.append((group, name, body, view, note, pad))
 
 
-GR = 'Built from shapes'
-add(GR, 'Squares', grid_block('square', lime2), GRID_VIEW, 'Only squares, like pixels. The sharpest at 16 px.', 50)
-add(GR, 'Squares and quarter circles', grid_block('round', lime2), GRID_VIEW, 'Rounded corners from quarter circles. Softer, closer to the app\'s round buttons.', 50)
-add(GR, 'Squares and triangles', grid_block('angle', lime2), GRID_VIEW, 'Cut corners from triangles. Angular, like polygons in the editor.', 50)
-add(GR, 'Rounded, no lime', grid_block('round'), GRID_VIEW, 'The rounded set in ink only.', 50)
-LIME_TILE = f'<rect x="-100" y="-100" width="{19 * CELL}" height="{13 * CELL}" rx="90" fill="{LIME}"/>'
-add(GR, 'Rounded on lime', LIME_TILE + grid_block('round', lambda ch: BG), (-100, -100, 1900, 1300), 'Dark letters on a lime block. The strongest favicon.', 0)
-add(GR, 'Squares on lime', LIME_TILE + grid_block('square', lambda ch: BG), (-100, -100, 1900, 1300), 'The pixel set on lime.', 0)
+TALL = {
+    'S': ['a###b', '#....', '#....', 'd###b', '....#', '....#', '....#', 'd###c'],
+    'G': ['a###b', '#....', '#....', '#.###', '#...#', '#...#', '#...#', 'd###c'],
+    '2': ['a###b', '....#', '....#', 'a###c', '#....', '#....', '#....', '#####'],
+    'H': ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#', '#...#'],
+}
+STEM = '#...#'
+VW = {
+    'Tapered': ({'V': [STEM] * 4 + ['d#.#c', '.#.#.', '.d#c.', '..u..']},
+                {'W': [STEM] * 2 + ['#.#.#'] * 5 + ['d###c']},
+                'V narrows over its lower half to a rounded tip. W is two Us joined, its middle stem rising from the bottom.'),
+    'Pointed': ({'V': [STEM] * 4 + ['4#.#3', '.#.#.', '.4#3.', '..v..']},
+                {'W': [STEM] * 2 + ['#.#.#'] * 5 + ['4###3']},
+                'The same with the bottom corners cut by triangles instead of rounded: V comes to a point.'),
+    'Long taper': ({'V': [STEM] * 3 + ['d#.#c', '.#.#.', '.#.#.', '.d#c.', '..u..']},
+                   {'W': [STEM] * 3 + ['#.#.#'] * 4 + ['dc.dc']},
+                   'V narrows from higher up, with a longer neck. W with two rounded feet and a shorter middle stem.'),
+}
 
-GR = 'Martian, bolder'
-b, v = martian_block(gap=40)
-add(GR, 'Fused', b, v, 'The two lines pushed together into one solid block.', 60)
-b, v = martian_block(fill=lambda ch: INK, gap=40)
-add(GR, 'Fused, ink', b, v, 'The same in ink only.', 60)
-b, v = martian_block(fill=lambda ch: '#000', gap=40)
-x0, y0, w, h = v
-KNOCK = (f'<defs><mask id="knock"><rect x="-140" y="-140" width="{w + 280}" height="{h + 280}" fill="#fff"/>{b.replace("#000", "#000")}</mask></defs>'
-         f'<rect x="-140" y="-140" width="{w + 280}" height="{h + 280}" rx="60" fill="{LIME}" mask="url(#knock)"/>')
-add(GR, 'Cut out of lime', KNOCK, (-140, -140, w + 280, h + 280), 'The letters cut out of a lime block: the page shows through.', 0)
-b_ink, v = martian_block(fill=lambda ch: INK, gap=40)
-b_lime, _ = martian_block(fill=lambda ch: LIME, gap=40)
-x0, y0, w, h = v
-SPLIT = (f'<defs><clipPath id="up"><polygon points="-50,-50 {w + 50},-50 {w + 50},{h * .18} -50,{h * .82}"/></clipPath>'
-         f'<clipPath id="down"><polygon points="-50,{h * .82} {w + 50},{h * .18} {w + 50},{h + 50} -50,{h + 50}"/></clipPath></defs>'
-         f'<g clip-path="url(#up)">{b_ink}</g><g clip-path="url(#down)">{b_lime}</g>')
-add(GR, 'Diagonal', SPLIT, v, 'Ink turning into lime along one diagonal through the block.', 60)
-b, v = martian_block(gap=120, kind='chunky')
-add(GR, 'Angular', b, v, 'The letters cut into a few straight edges: polygons, the way the game draws them.', 60)
-b, v = martian_block(fill=lambda ch: INK if ch in 'SVG' else LIME, gap=40)
-add(GR, 'Lime second line', b, v, 'Fused, with 2HW in lime: in, then out.', 60)
+
+def letters_with(extra):
+    out = dict(TALL)
+    for part in extra:
+        out.update(part)
+    return out
+
+
+LOGOS_SETS = {name: letters_with(parts[:2]) for name, parts in VW.items()}
+GR = 'V and W'
+for name, parts in VW.items():
+    body, view = grid_block(LOGOS_SETS[name], lime2)
+    add(GR, name, body, view, parts[2], 90)
+
+GR = 'Color'
+body, view = grid_block(LOGOS_SETS['Tapered'])
+add(GR, 'Ink only', body, view, 'Tapered, no lime.', 90)
+body, view = grid_block(LOGOS_SETS['Tapered'], lambda ch: INK if ch in 'SVG' else LIME)
+add(GR, 'Lime second line', body, view, 'Tapered, 2HW in lime.', 90)
+body, view = grid_block(LOGOS_SETS['Tapered'], lambda ch: BG)
+TILE = f'<rect x="-200" y="-200" width="{view[2] + 400}" height="{view[3] + 400}" rx="260" fill="{LIME}"/>'
+add(GR, 'On lime', TILE + body, (-200, -200, view[2] + 400, view[3] + 400), 'Tapered, dark letters on a lime square.', 0)
+body, view = grid_block(LOGOS_SETS['Tapered'], lime2)
+TILE = f'<rect x="-200" y="-200" width="{view[2] + 400}" height="{view[3] + 400}" rx="260" fill="{RAISED}"/>'
+add(GR, 'On raised', TILE + body, (-200, -200, view[2] + 400, view[3] + 400), 'Tapered on the raised color, lime 2.', 0)
 
 FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&amp;display=swap" rel="stylesheet">'
 INTROS = {
-    'Built from shapes': 'Capitals drawn on a coarse grid with only basic shapes, the kind the level editor is made of. Each letter is 5 by 5 cells, the whole block 17 by 11, so it stays sharp as a favicon.',
-    'Martian, bolder': 'Martian Mono expanded as one solid mass. No outlines, no small parts.',
+    'V and W': 'Squares and quarter circles on a 17 by 17 grid: letters 5 by 8 cells, one cell between letters and between the lines. Three ways to draw V and W.',
+    'Color': 'The first V and W in other colors.',
 }
 
 sections, current, n = '', None, 0
@@ -189,9 +204,9 @@ for group, name, body, view, note, pad in LOGOS:
 sections += '</div></section>'
 
 page = f'''<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 19</title>{FONTS}<style>{CSS}</style></head>
+<html lang="en"><head><meta charset="utf-8"><title>svg2hw logo, round 20</title>{FONTS}<style>{CSS}</style></head>
 <body><div class="page">
-<header><h1>svg2hw logo, round 19</h1><p>{n} logos, solid fills only. Each card starts small (64, 32 and 16 px, how it shows as an icon and in a tab), then large.</p></header>
+<header><h1>svg2hw logo, round 20</h1><p>{n} logos, solid fills only. Each card starts small (64, 32 and 16 px, how it shows as an icon and in a tab), then large.</p></header>
 {sections}
 </div></body></html>'''
 (OUT / 'index.html').write_text(page, encoding='utf8')
