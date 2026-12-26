@@ -148,7 +148,9 @@ export function LevelViewer(props: LevelViewerProps) {
         onDoubleClick={() => setUserView(null)}
       >
         <div ref={gameLayer} className="layer" />
-        <canvas ref={overlayCanvas} className="layer" hidden={!overlayVisible} style={overlayStyle} aria-label="Source or difference" />
+        <div className="layer overlay" hidden={!overlayVisible} style={overlayStyle}>
+          <canvas ref={overlayCanvas} className="layer" aria-label="Source or difference" />
+        </div>
         {comparing && drawingRect && <CompareLine rect={drawingRect} lineX={lineX} onMove={moveLine} />}
         <ViewCounts shapes={shapeCount} vertices={vertexCount} />
         <ViewTools zoom={view ? view.scale : null} showHandles={showHandles} onShowHandles={setShowHandles} onFit={() => setUserView(null)} />

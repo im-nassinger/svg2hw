@@ -28,6 +28,15 @@
     display: none;
   }
 
+  /* The clip (compare line) stays in screen space while the canvas inside follows the view. */
+  .overlay {
+    overflow: hidden;
+  }
+
+  .overlay > canvas {
+    transform-origin: 0 0;
+  }
+
   .converting {
     position: absolute;
     top: 26px;

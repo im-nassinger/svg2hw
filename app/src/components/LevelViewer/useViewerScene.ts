@@ -4,7 +4,7 @@ import { installGameTriangulation } from '../../lib/gameTriangulation'
 import type { LevelModel } from '../../lib/levelModel'
 import { diffImages } from '../../lib/pixelDiff'
 import { rasterizeSource, type StageTransform } from '../../lib/sourceRaster'
-import { fitView, type Bounds, type ViewTransform } from '../../lib/viewTransform'
+import { fitView, followTransform, type Bounds, type ViewTransform } from '../../lib/viewTransform'
 
 /** compare: the source left of a line, the game render right of it. */
 export type ViewerMode = 'compare' | 'game' | 'source' | 'diff'
@@ -46,6 +46,11 @@ function readGamePixels(scene: GameScene, width: number, height: number) {
   return context.getImageData(0, 0, width, height)
 }
 
+/** The overlay is redrawn only after the view settles; until then CSS moves the last drawing along. */
+function moveOverlay(overlay: HTMLCanvasElement | null, transform: string) {
+  if (overlay) overlay.style.transform = transform
+}
+
 /**
  * Owns the Pixi scene and keeps the overlay (source or diff) in step with it.
  * Returns the frame size, a fitted view for the current content, the
@@ -53,6 +58,8 @@ function readGamePixels(scene: GameScene, width: number, height: number) {
  */
 export function useViewerScene(refs: SceneRefs, input: SceneInput) {
   const sceneRef = useRef<GameScene | null>(null)
+  /** The view the overlay was last drawn for; it follows newer views by CSS until drawn again. */
+  const overlayViewRef = useRef<ViewTransform | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [mismatch, setMismatch] = useState<number | null>(null)
   const [fitted, setFitted] = useState<ViewTransform | null>(null)
@@ -110,7 +117,10 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
     scene.setArtVisible(showsGameArt(input.mode))
     scene.setShowHandles(input.showHandles)
     scene.render()
-  }, [view, size, input.mode, input.showHandles, input.model, ready])
+
+    const overlayView = overlayViewRef.current
+    if (overlayView) moveOverlay(refs.overlayCanvas.current, followTransform(overlayView, view))
+  }, [view, size, input.mode, input.showHandles, input.model, ready, refs.overlayCanvas])
 
   // Comparison layer: source raster and diff, once the view settles.
   useEffect(() => {
@@ -156,6 +166,8 @@ export function useViewerScene(refs: SceneRefs, input: SceneInput) {
       if (!overlayContext) return
       if (input.mode === 'diff') overlayContext.putImageData(diff.image, 0, 0)
       else overlayContext.drawImage(sourceCanvas, 0, 0)
+      overlayViewRef.current = view
+      moveOverlay(overlay, '')
     }, SETTLE_MS)
 
     return () => {

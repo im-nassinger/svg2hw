@@ -64,3 +64,14 @@ export function visibleRect(bounds: Bounds, view: ViewTransform, width: number, 
     bottom: Math.min(height, bottom),
   }
 }
+
+/**
+ * The CSS transform (origin at the top left) that moves a picture drawn for `rendered` to where
+ * `current` would draw it, so a slow layer can follow the view until it is drawn again.
+ */
+export function followTransform(rendered: ViewTransform, current: ViewTransform) {
+  const scale = current.scale / rendered.scale
+  const offsetX = current.x - rendered.x * scale
+  const offsetY = current.y - rendered.y * scale
+  return `translate(${offsetX}px, ${offsetY}px) scale(${scale})`
+}
