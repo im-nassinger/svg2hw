@@ -63,7 +63,9 @@ Each sample has an `X.svg` input and an `X.txt` output: `brofist`, `C1`, `city`,
 - The group color mapping assumes each `<g>` directly holds paths and that `<g>` order matches path
   order. Nested groups break it.
 - `fill-opacity` inside `style` and `fill-rule` are ignored.
-- Bridges for holes rely on the game's fill rule (unverified).
+- Bridges for holes rely on the game's fill rule. The game uses earcut, which fills over holes that run
+  the same way as the outer ring or whose bridge crosses another subpath, so many of its holes are
+  filled in game (see game-rendering.md).
 - Every path becomes one art object with no merging, so traced SVGs with thousands of paths can blow past
   the 10,000 art limit or lag badly.
 

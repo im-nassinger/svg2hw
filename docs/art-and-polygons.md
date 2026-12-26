@@ -33,7 +33,7 @@ Notes:
 
 | attr | meaning |
 |---|---|
-| `f` | "vertices connect". Useless: shapes always close. Write `f="t"`. |
+| `f` | `t` = closed and filled (`completeFill`). `f` = an **open line**: no fill and no closing edge, drawn with the outline color, or black when `p9` is -1. Confirmed in the game code (SaverLoader, ArtShape.getFlatSprite). |
 | `id` | creation index of the polygon/art. **Shapes with the same `id` get the vertices of the first shape with that id.** Ids must be unique per level, including against art already in the level the XML is pasted into. Valid range is int32. The id changes when vertices are edited in the editor. |
 | `n` | vertex count. Must match the `v#` attributes (see below). |
 | `v0` … `v{n-1}` | vertices, **in ascending order, starting at 0** |
@@ -105,12 +105,15 @@ Whether the *center* used for scaling is (`p0`,`p1`) or the bbox middle matters 
 `p2`/`p3` ≠ the vertex extent, so with scale 1 both options give identical results.
 
 ## Closing, holes, multiple subpaths
-- An art shape is a single vertex loop and always closes last → first.
-- There is no native hole/compound-path support. **(observed)** Converter 5 handles multiple SVG subpaths
-  (several `M` commands in one path) by chaining them into one loop, adding "bridge" vertices back to the
-  first point between subpaths. The bridges are zero-width seams, so holes appear wherever the
-  game's fill treats overlap as a hole. Whether that is even-odd behaviour is **not verified**. See
-  svg-mapping-plan.md.
+- An art shape is a single vertex loop. With `f="t"` it closes last → first and is filled; with `f="f"`
+  it stays open.
+- There is no native hole/compound-path support. The fill is **earcut** (pixi.js 6), not even-odd or
+  non-zero. A hole only comes out empty when it runs the **opposite way** to the outer ring and is
+  joined by a zero-width bridge that **crosses nothing**. A same-direction hole, or a bridge across
+  another ring, makes earcut fill over the hole. Details and what the converter does:
+  [game-rendering.md](game-rendering.md).
+- Converter 5 chains every subpath into one loop with bridges back to the first point and never fixes
+  the direction, so many of its holes are filled in game.
 
 ## Editor-side trivia that matters
 - Art with only 2 vertices that loops back to the first one is invisible.
