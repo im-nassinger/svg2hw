@@ -1,7 +1,7 @@
 # Handoff
 
 ## TL;DR
-- **Next: the logo.** Mockup round 23 (`design/mockups/build.py`, http://localhost:5180/) is
+- **Next: the logo.** Mockup round 24 (49 fonts used unchanged, grouped by vibe; strict square dropped) is
   waiting for the user's verdict. See "The logo so far" below for every rule and rejection.
 - The first screen is done (`a810239`): round 12 option 1, "Same layout, waiting". Before a file
   is loaded the normal layout shows: `ViewerArea` with `file === null` says "Drop an SVG here",
@@ -40,6 +40,10 @@
   `waitUntil: networkidle0` and `document.fonts.ready`; a plain headless screenshot runs before
   web fonts load. Save each screenshot under a new file name: re-reading a file name can show an
   old copy.
+- Round 23 was rejected (all those fonts ugly, slight clipping of round tops). Agreed then to drop
+  the exact square, aligned columns and equal gaps: they force distorted letters. Round 24 uses
+  each font exactly as designed (own widths and spacing), lines centered, the line gap equal to
+  the average letter gap, 49 fonts in 7 vibe groups. The user wants many varied fonts.
 - After the pick: put the logo in the app (the corner wordmark and the favicon).
 
 ## Design rules the user set (keep them)
